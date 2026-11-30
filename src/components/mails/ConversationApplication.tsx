@@ -153,8 +153,6 @@ function createButtonLook(cell: boolean, quiet: boolean, stepBack = false) {
     // While the Next step holds the main button, this one keeps its size but not its weight.
     variant: stepBack ? 'secondary' : 'primary',
     size: 'default',
-    variant: 'primary',
-    size: 'default',
     className: 'max-md:h-12 max-md:w-full max-md:justify-center',
   } as const;
 }
