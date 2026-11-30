@@ -2,6 +2,7 @@ import { copyFileSync, renameSync } from 'fs';
 import path from 'path';
 import { defineConfig, type Connect, type Plugin } from 'vite';
 import { fillParts } from './site/parts/index.ts';
+import { servedWithoutComments } from './scripts/served-files.ts';
 
 /**
  * The product site on northlist.site (owner, 31 Oct and 1 Nov 2026): `npm run build:site` writes it to
@@ -58,7 +59,8 @@ const siteParts: Plugin = {
 export default defineConfig({
   root,
   appType: 'mpa',
-  plugins: [siteParts, sharedFiles],
+  // The plain files are cleaned before `sharedFiles` renames the privacy policy.
+  plugins: [siteParts, servedWithoutComments(outDir, ['sw.js', '404.html', 'privacy.html']), sharedFiles],
   build: {
     outDir,
     emptyOutDir: true,
