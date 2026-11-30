@@ -107,7 +107,7 @@ describe('dates in the user own time', () => {
     const request = { ...missedAsk, emailId: read.id, missed: since('DEADLINE_PASSED') };
     const dates = keyDates([read], request);
     expect(dates).toEqual([
-      { label: 'Reply by', value: 'Nov 17, 2026 11:00 AM', own: true, state: 'Missed' },
+      { label: 'Reply by', parts: ['Nov 17, 2026 11:00 AM'], own: true, state: 'Missed' },
     ]);
     expect(keyDatesNote(dates)).toBe('In your own time.');
     expect(keyDates([read], { ...request, missed: null })[0].state).toBe('Past due');
@@ -128,10 +128,10 @@ describe('dates in the user own time', () => {
       followUpDue: null,
     });
     const dates = keyDates([unclear]);
-    expect(dates.map((date) => [date.label, date.value, date.own])).toEqual([
-      ['Interview', '20 Nov, 3 PM IST', false],
-      ['Reply by', 'by the end of next week', false],
-      ['Follow up', 'early December', false],
+    expect(dates.map((date) => [date.label, date.parts, date.own])).toEqual([
+      ['Interview', ['20 Nov', '3 PM IST'], false],
+      ['Reply by', ['by the end of next week'], false],
+      ['Follow up', ['early December'], false],
     ]);
     expect(keyDatesNote(dates)).toBe('As the mails wrote them.');
     const mixed = keyDates([{ ...unclear, actionDue: { at: DUE, precision: 'DATETIME' } }]);
@@ -142,7 +142,10 @@ describe('dates in the user own time', () => {
 
   it('uses the date in the AI read line and its details', () => {
     expect(readingSummary(read)).toMatch(/ · due Nov 17, 2026 11:00 AM$/);
-    expect(aiReading(read)).toContainEqual({ label: 'Deadline', value: 'Nov 17, 2026 11:00 AM' });
+    expect(aiReading(read)).toContainEqual({
+      label: 'Deadline',
+      parts: ['Nov 17, 2026 11:00 AM'],
+    });
     const dayOnly = {
       ...read,
       actionDue: { at: '2026-11-17T00:00:00.000Z', precision: 'DATE' as const },
