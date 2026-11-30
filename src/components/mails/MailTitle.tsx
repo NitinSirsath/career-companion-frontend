@@ -20,6 +20,8 @@ interface MailTitleProps {
   children: ReactNode;
   /** Opens the reply box under the conversation. */
   onReply?: () => void;
+  /** Reply steps back to the bordered look while another button is the page's main one. */
+  replyQuiet?: boolean;
   /** The "…" menu beside Reply. */
   more?: ReactNode;
   /** Laptops: the grey "who · when" line above the title. */
@@ -44,6 +46,10 @@ export function MailboxLink({ threadId, subject }: { threadId: string; subject: 
   );
 }
 
+/** Reply's look: bordered while the Next step holds the page's main button (laptops only). */
+const replyLook = (quiet: boolean | undefined, phone: boolean) =>
+  quiet && !phone ? 'secondary' : 'primary';
+
 /**
  * The top of a mail's details page: its subject, a row of facts, the way to its mailbox, the
  * Reply button and the "…" menu.
@@ -54,6 +60,7 @@ export function MailTitle({
   breadcrumb,
   children,
   onReply,
+  replyQuiet,
   more,
   kicker,
   mailboxLink = true,
@@ -82,6 +89,7 @@ export function MailTitle({
             // On phones the Reply button floats above the bottom bar, in reach of the thumb.
             <Button
               onClick={onReply}
+              variant={replyLook(replyQuiet, phone)}
               size={phone ? 'lg' : 'default'}
               className={cn(phone && 'fixed right-4 bottom-20 z-30 shadow-popup')}
             >
