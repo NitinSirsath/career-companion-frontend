@@ -341,6 +341,9 @@
     --overlay: rgb(22 22 22 / 0.5);
     --popup-shadow: 0 1px 2px rgb(0 0 0 / 0.04), 0 8px 24px rgb(0 0 0 / 0.08);
     --flash: rgb(0 0 0 / 0.07);
+    /* The edge light's soft white, for "NorthList is working on it" (owner, 30 Nov 2026). */
+    --edge-work: rgb(24 24 27 / 0.7);
+    --edge-work-dim: rgb(120 120 130 / 0.45);
     --skeleton: #ececee;
     --skeleton-highlight: #f5f5f6;
 
@@ -492,6 +495,8 @@
     --overlay: rgb(0 0 0 / 0.7);
     --popup-shadow: 0 0 0 1px rgb(255 255 255 / 0.04), 0 12px 32px rgb(0 0 0 / 0.6);
     --flash: rgb(255 255 255 / 0.1);
+    --edge-work: rgb(255 255 255 / 0.95);
+    --edge-work-dim: rgb(190 190 200 / 0.55);
     --skeleton: #18181b;
     --skeleton-highlight: #222226;
 
@@ -864,6 +869,175 @@
     transform: none !important;
     scale: none !important;
     filter: none !important;
+  }
+}
+
+/* The edge light (owner, 30 Nov 2026, mock `NEXTSTEP-mock/`): a light that runs round a box, like
+   Siri or Gemini when they open. Warm (amber, orange, pink; red tones when overdue) while it needs
+   the user, until they act; soft white while NorthList works on it, until done. It opens with one
+   bright turn and a soft halo outside the box, then keeps turning slowly. The box itself stays
+   flat: the halo sits behind it and the ring is only its edge. Reduce motion: no light at all. */
+@property --edge-angle {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+.edge-light {
+  position: relative;
+  isolation: isolate;
+}
+.edge-light[data-tone='warm'] {
+  --edge-1: #f2c94c;
+  --edge-2: #f2994a;
+  --edge-3: #ec6fa8;
+  --edge-4: #f0625a;
+}
+.edge-light[data-tone='late'] {
+  --edge-1: #f0625a;
+  --edge-2: #f2994a;
+  --edge-3: #ec6fa8;
+  --edge-4: #f0625a;
+}
+.edge-light[data-tone='work'] {
+  --edge-1: var(--edge-work-dim);
+  --edge-2: var(--edge-work);
+  --edge-3: var(--edge-work-dim);
+  --edge-4: var(--edge-work);
+}
+.edge-light-ring,
+.edge-light-halo {
+  position: absolute;
+  pointer-events: none;
+  border-radius: inherit;
+  background: conic-gradient(
+    from var(--edge-angle),
+    transparent 0deg 120deg,
+    var(--edge-1) 170deg,
+    var(--edge-2) 230deg,
+    var(--edge-3) 290deg,
+    var(--edge-4) 340deg,
+    transparent 360deg
+  );
+}
+/* The edge: a 1.5px ring cut out of the light. */
+.edge-light-ring {
+  inset: 0;
+  z-index: 2;
+  padding: 1.5px;
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+  animation:
+    edge-ring-open 1700ms cubic-bezier(0.35, 0, 0.25, 1) 120ms both,
+    edge-turn 8s linear 1820ms infinite;
+}
+/* The halo: the same light, blurred, behind the box, so only its outside glows. */
+.edge-light-halo {
+  inset: 3px;
+  z-index: 0;
+  filter: blur(16px);
+  animation:
+    edge-halo-open 1700ms cubic-bezier(0.35, 0, 0.25, 1) 120ms both,
+    edge-turn 8s linear 1820ms infinite;
+}
+.edge-light[data-tone='work'] > .edge-light-ring,
+.edge-light[data-tone='work'] > .edge-light-halo {
+  animation-duration: 1200ms, 2.4s;
+  animation-delay: 60ms, 1260ms;
+}
+.edge-light > :not(.edge-light-ring, .edge-light-halo) {
+  position: relative;
+  z-index: 1;
+  border-radius: inherit;
+}
+@keyframes edge-ring-open {
+  0% {
+    --edge-angle: 0deg;
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  100% {
+    --edge-angle: 360deg;
+    opacity: 0.6;
+  }
+}
+@keyframes edge-halo-open {
+  0% {
+    --edge-angle: 0deg;
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.5;
+  }
+  100% {
+    --edge-angle: 360deg;
+    opacity: 0.2;
+  }
+}
+@keyframes edge-turn {
+  from {
+    --edge-angle: 0deg;
+  }
+  to {
+    --edge-angle: 360deg;
+  }
+}
+/* A step that needs the user opens up: the box rises in, its words are written in with a light
+   sweep, then the rest follows (mock "opens up"). Once, when it first shows. */
+.edge-open {
+  animation: edge-open 560ms cubic-bezier(0.3, 1.25, 0.5, 1) both;
+}
+.edge-write {
+  background: linear-gradient(
+    90deg,
+    var(--text-primary) 0 40%,
+    #f2994a 45%,
+    #ec6fa8 49%,
+    transparent 55% 100%
+  );
+  background-size: 280% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: edge-write 1100ms cubic-bezier(0.25, 0, 0.2, 1) 260ms both;
+}
+.edge-rise {
+  animation: edge-rise 420ms cubic-bezier(0.2, 0, 0.2, 1) var(--rise-delay, 900ms) both;
+}
+@keyframes edge-open {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.975);
+  }
+}
+@keyframes edge-write {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
+@keyframes edge-rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .edge-light-ring,
+  .edge-light-halo {
+    display: none;
+  }
+  .edge-write {
+    background: none;
+    color: inherit;
   }
 }
 
