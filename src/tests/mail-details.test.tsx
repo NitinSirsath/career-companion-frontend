@@ -194,6 +194,55 @@ describe('job mail details', () => {
     );
   });
 
+  it('shows a step that needs the user with its light and one main button (owner, 30 Nov 2026)', async () => {
+    const soon = new Date(Date.now() + 3 * 86_400_000).toISOString();
+    const conversation = makeConversation();
+    detail = {
+      ...detail,
+      conversation: {
+        ...conversation,
+        request: {
+          ...conversation.request!,
+          deadline: soon,
+          deadlinePrecision: 'DATETIME',
+          detail: 'Say which dates work next week.',
+        },
+      },
+    };
+    show('/mails/thread-1');
+    const panel = within(await screen.findByRole('complementary', { name: 'About this job mail' }));
+    expect(panel.getByText('Needs you')).toBeInTheDocument();
+    expect(panel.getByText('in 3 days')).toBeInTheDocument();
+    expect(panel.getByText('Say which dates work next week.')).toBeInTheDocument();
+    // The light runs round the step while it needs the user.
+    const step = panel.getByRole('region', { name: 'Next step' });
+    expect(step.closest('[data-lit]')).not.toBeNull();
+    // Its one main button opens the reply box under the mail.
+    fireEvent.click(panel.getByRole('button', { name: 'Reply to Priya' }));
+    expect(await screen.findByRole('form', { name: 'Reply' })).toBeInTheDocument();
+    cleanup();
+
+    // Waiting on them: no light, no main button.
+    detail = {
+      ...detail,
+      conversation: {
+        ...conversation,
+        request: {
+          ...conversation.request!,
+          state: 'REPLIED',
+          repliedAt: '2026-10-11T09:00:00.000Z',
+        },
+      },
+    };
+    show('/mails/thread-1');
+    const waiting = within(
+      await screen.findByRole('complementary', { name: 'About this job mail' }),
+    );
+    expect(waiting.getByText('Waiting on Priya')).toBeInTheDocument();
+    expect(waiting.getByRole('region', { name: 'Next step' }).closest('[data-lit]')).toBeNull();
+    expect(waiting.queryByRole('button', { name: 'Reply to Priya' })).not.toBeInTheDocument();
+  });
+
   it("shows the user's reply in its place, and lets a replied action be reopened", async () => {
     const { conversation } = detail;
     detail = {
@@ -227,7 +276,8 @@ describe('job mail details', () => {
     expect(screen.getByText('2 mails · 1 from you')).toBeInTheDocument();
 
     const panel = within(screen.getByRole('complementary', { name: 'About this job mail' }));
-    expect(panel.getByText('Replied')).toBeInTheDocument();
+    // A replied step waits on them (owner, 30 Nov 2026): no green check, a dashed ring.
+    expect(panel.getByText('Waiting on Priya')).toBeInTheDocument();
     expect(panel.queryByText(/We do not read what you wrote/)).not.toBeInTheDocument();
     expect(panel.queryByRole('button', { name: /^Mark done/ })).not.toBeInTheDocument();
     vi.mocked(api.patch).mockResolvedValue(detail.conversation);
@@ -306,11 +356,11 @@ describe('job mail details', () => {
     };
     show('/mails/thread-1');
     const panel = within(await screen.findByRole('complementary', { name: 'About this job mail' }));
-    expect(panel.getByText('Replied')).toBeInTheDocument();
+    expect(panel.getByText('Waiting on Priya')).toBeInTheDocument();
     expect(
       panel.getByText('You asked them a question. Waiting for their reply.'),
     ).toBeInTheDocument();
-    expect(panel.queryByText('Needs action')).not.toBeInTheDocument();
+    expect(panel.queryByText('Needs you')).not.toBeInTheDocument();
     cleanup();
 
     detail = {
@@ -327,7 +377,8 @@ describe('job mail details', () => {
     };
     show('/mails/thread-1');
     const open = within(await screen.findByRole('complementary', { name: 'About this job mail' }));
-    expect(open.getByText('Needs action')).toBeInTheDocument();
+    // Open again: the line on top says it needs the user (its date has passed in the fixture).
+    expect(open.getByText(/^(Needs you|Overdue)$/)).toBeInTheDocument();
     expect(open.getByText(/^They answered your question Oct 12\. /)).toBeInTheDocument();
   });
 
@@ -445,7 +496,8 @@ describe('job mail details', () => {
     };
     show('/mails/thread-1');
     const panel = within(await screen.findByRole('complementary', { name: 'About this job mail' }));
-    expect(panel.getByText(/^Your reply answered it · /)).toBeInTheDocument();
+    expect(panel.getByText('Done')).toBeInTheDocument();
+    expect(panel.getByText('Your reply answered it')).toBeInTheDocument();
     vi.mocked(api.patch).mockResolvedValue(detail.conversation);
     fireEvent.click(panel.getByRole('button', { name: /^Reopen/ }));
     await waitFor(() =>
