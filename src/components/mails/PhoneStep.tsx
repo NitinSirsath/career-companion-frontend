@@ -163,7 +163,8 @@ function StepSheet({
       <div className="flex flex-col gap-1">
         <StepWords
           asked={asked}
-          quiet={!stepLit(tone, fake)}          write={false}
+          quiet={!stepLit(tone, fake)}
+          write={false}
           clamp={false}
           className="text-[19px] leading-[25px]"
           detailClassName="text-[17px] leading-[23px]"
