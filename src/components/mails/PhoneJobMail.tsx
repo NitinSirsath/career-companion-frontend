@@ -31,6 +31,7 @@ import { DeclineQuestion } from '../applications/DeclineQuestion';
 import { ConversationApplication } from './ConversationApplication';
 import { ReadingReply, StepDue, StepState } from './StepParts';
 import { PhoneAiRead } from './MailMessageCard';
+import { ValueParts } from './ValueParts';
 import { ReanalyzeLine } from '../reanalysis/ReanalyzeLine';
 
 /*
@@ -331,12 +332,12 @@ function KeyDates({ detail }: { detail: ConversationDetail }) {
   if (!dates.length) return <p className="text-text-secondary">The mails name no dates.</p>;
   return (
     <>
-      <dl className="grid grid-cols-[130px_minmax(0,1fr)] gap-x-3 gap-y-2 text-base">
+      <dl className="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-3 gap-y-2 text-base">
         {dates.map((date) => (
           <div key={date.label} className="contents">
             <dt className="text-text-secondary">{date.label}</dt>
             <dd className="break-words">
-              {date.value}
+              <ValueParts parts={date.parts} />
               {date.state && <span className="text-text-tertiary"> · {date.state}</span>}
             </dd>
           </div>
