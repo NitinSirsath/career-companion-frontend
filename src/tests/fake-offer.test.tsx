@@ -164,7 +164,8 @@ describe('a mail the AI thinks is a fake job offer', () => {
     await screen.findByRole('article');
     expect(screen.queryByText('This looks like a fake job offer')).not.toBeInTheDocument();
     expect(screen.queryByText('Probably fake')).not.toBeInTheDocument();
-    expect(screen.getByText('Needs action')).toBeInTheDocument();
+    // The Next step's line on top (owner, 30 Nov 2026).
+    expect(screen.getByText(/^(Needs you|Overdue)$/)).toBeInTheDocument();
     expect(within(screen.getByRole('article')).getByText('Asks you')).toBeInTheDocument();
     expect(screen.getByText(/^One click\./)).toBeInTheDocument();
   });
