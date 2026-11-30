@@ -683,7 +683,7 @@ describe('phone mail details', () => {
     ];
     show('/mails/thread-1');
     const step = await screen.findByRole('button', {
-      name: 'Next step: Send your available dates, Missed',
+      name: /^Next step: Send your available dates\. Missed, /,
     });
     // No red due date anywhere on the page, and the AI's read names the date, not the raw words.
     expect(screen.queryByText(/Past due/)).not.toBeInTheDocument();
@@ -692,7 +692,8 @@ describe('phone mail details', () => {
     ).toBeInTheDocument();
     fireEvent.click(step);
     const sheet = within(await screen.findByRole('dialog', { name: 'Next step' }));
-    expect(sheet.getByText('Missed · was due Nov 17, 2026 11:00 AM')).toBeInTheDocument();
+    expect(sheet.getByText('Missed')).toBeInTheDocument();
+    expect(sheet.getByText('was due Nov 17, 2026 11:00 AM')).toBeInTheDocument();
     expect(
       sheet.getByText(
         'Its deadline passed, so this left Needs action by itself. Still open puts it back on your list for 7 days.',
@@ -723,6 +724,32 @@ describe('phone mail details', () => {
         state: 'OPEN',
       }),
     );
+  });
+
+  it('shows the step in full with one main button that opens the reply (owner, 30 Nov 2026)', async () => {
+    const conversation = makeConversation();
+    detail.conversation = {
+      ...conversation,
+      request: {
+        ...conversation.request!,
+        deadline: new Date(Date.now() + 3 * 86_400_000).toISOString(),
+        deadlinePrecision: 'DATETIME',
+        detail: 'Say which dates work next week.',
+      },
+    };
+    show('/mails/thread-1');
+    const top = within(await screen.findByRole('group', { name: 'About this job mail' }));
+    // The whole step shows, with the one thing to know under it, and the light round it.
+    expect(top.getByText('Send your available dates')).toBeInTheDocument();
+    expect(top.getByText('Say which dates work next week.')).toBeInTheDocument();
+    expect(top.getByText('Needs you')).toBeInTheDocument();
+    expect(
+      top.getByRole('region', { name: 'Next step' }).querySelector('[data-lit]'),
+    ).not.toBeNull();
+    // "Create application" steps back while the step holds the main button.
+    expect(top.getByRole('button', { name: 'Create application' })).toBeInTheDocument();
+    fireEvent.click(top.getByRole('button', { name: 'Reply to Priya' }));
+    expect(await screen.findByRole('dialog', { name: 'Reply' })).toBeInTheDocument();
   });
 
   it('opens the next step in a sheet with "I did this" and the way to its mail', async () => {
