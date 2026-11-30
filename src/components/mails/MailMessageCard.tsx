@@ -20,6 +20,7 @@ import { Avatar } from '../ui/avatar';
 import { Collapse } from '../ui/collapse';
 import { Tag } from '../ui/tag';
 import { MailBody } from './MailBody';
+import { ValueParts } from './ValueParts';
 
 /** Attached files as chips that download: a file from a sender is never opened in the app. */
 function Attachments({ message }: { message: MailMessage }) {
@@ -43,15 +44,20 @@ function Attachments({ message }: { message: MailMessage }) {
   );
 }
 
-/** Every field the AI read, and whose reading it is. */
+/**
+ * Every field the AI read, and whose reading it is. The label column is as wide as its longest
+ * label, so a short label sits near its value (owner, 30 Nov 2026).
+ */
 function ReadingDetails({ mail, className }: { mail: ConversationMail; className?: string }) {
   return (
     <div className={cn('flex flex-col gap-3', className)}>
-      <dl className="grid grid-cols-[120px_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-sm">
+      <dl className="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-sm max-md:gap-x-3">
         {aiReading(mail).map((row) => (
           <div key={row.label} className="contents">
             <dt className="text-text-secondary">{row.label}</dt>
-            <dd className="break-words">{row.value}</dd>
+            <dd className="break-words">
+              <ValueParts parts={row.parts} />
+            </dd>
           </div>
         ))}
       </dl>
@@ -65,7 +71,8 @@ function ReadingDetails({ mail, className }: { mail: ConversationMail; className
 
 /**
  * The AI's reading on a phone's mail page (owner, 18 Nov 2026, mock `PHONE-LINEAR-mock/` #2): one
- * grey "✦ AI read: …" line under the next step, which opens to every field.
+ * grey "✦ AI read: …" line under the next step, which opens to every field. It stays one line when
+ * open: the fields under it say all of it (owner, 30 Nov 2026).
  */
 export function PhoneAiRead({ detail }: { detail: ConversationDetail }) {
   const [open, setOpen] = useState(false);
@@ -81,7 +88,7 @@ export function PhoneAiRead({ detail }: { detail: ConversationDetail }) {
         className="flex min-h-9 w-full cursor-pointer items-start gap-[7px] pt-0.5 pr-[18px] pb-3.5 pl-[46px] text-left text-[13.5px] leading-[18px] text-text-secondary active:opacity-50"
       >
         <AiIcon size={14} aria-hidden="true" className="mt-0.5 shrink-0" />
-        <span className={cn('min-w-0 flex-1', !open && 'truncate')}>
+        <span className="min-w-0 flex-1 truncate">
           AI read: {summary || 'nothing more than the type'}
         </span>
       </button>
@@ -106,8 +113,9 @@ function AiReadingStrip({ mail }: { mail: ConversationMail }) {
         className="flex min-h-10 w-full cursor-pointer items-start gap-2 px-4 py-2.5 text-left text-sm text-text-secondary transition-colors duration-70 ease-standard hover:bg-layer-hover max-md:min-h-11"
       >
         <AiIcon size={16} aria-hidden="true" className="mt-0.5 shrink-0" />
-        {/* On phones it is one line until opened (owner, 12 Nov 2026). */}
-        <span className={cn('min-w-0 flex-1', phone && !open && 'truncate')}>
+        {/* One line, open or closed, on phones and laptops: the fields under it say all of it
+            (owner, 12 and 30 Nov 2026). */}
+        <span className="min-w-0 flex-1 truncate">
           <span className="font-semibold text-text-primary">AI read:</span>{' '}
           {summary || 'nothing more than the type'}
         </span>

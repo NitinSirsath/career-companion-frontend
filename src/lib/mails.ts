@@ -338,8 +338,14 @@ function fileKind({ mimeType, filename }: MailAttachment): string {
 export const attachmentInfo = (attachment: MailAttachment): string =>
   `${fileKind(attachment)} · ${fileSize(attachment.size)}`;
 
-/** What the AI read from one mail, as label and value. Fields it left empty are left out. */
-export function aiReading(mail: ConversationMail): { label: string; value: string }[] {
+/** One field the AI read: its label and the parts of its value, such as a name and an address. */
+export interface ReadingRow {
+  label: string;
+  parts: string[];
+}
+
+/** What the AI read from one mail, as label and value parts. Fields it left empty are left out. */
+export function aiReading(mail: ConversationMail): ReadingRow[] {
   const fake = mail.fakeOfferWarning !== null;
   const rows: [string, (string | null)[]][] = [
     ['Type', [mail.category && CATEGORY_LABEL[mail.category]]],
@@ -360,8 +366,8 @@ export function aiReading(mail: ConversationMail): { label: string; value: strin
     ['Follow up', [dueOrWords(mail.followUpDue, mail.followUpDate)]],
   ];
   return rows.flatMap(([label, parts]) => {
-    const value = parts.filter(Boolean).join(', ');
-    return value ? [{ label, value }] : [];
+    const kept = parts.filter((part): part is string => Boolean(part));
+    return kept.length ? [{ label, parts: kept }] : [];
   });
 }
 
