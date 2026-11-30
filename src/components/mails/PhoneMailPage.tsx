@@ -175,7 +175,7 @@ export function PhoneMailPage({ detail }: { detail: ConversationDetail }) {
           <FakeOfferNotice reason={conversation.fakeOfferWarning} />
         </div>
       )}
-      <PhoneJobMailTop detail={detail} />
+      <PhoneJobMailTop detail={detail} onReply={() => reply(null)} />
       <PhoneThread
         detail={detail}
         aiStart={aiStart}
