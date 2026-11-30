@@ -95,7 +95,7 @@ export function NeedsYouNow({ now }: { now: Now }) {
       <EdgeLight
         tone="warm"
         on={now.needsAction.count > 0}
-        className="@min-[600px]:row-span-3 @min-[600px]:grid @min-[600px]:grid-rows-subgrid rounded-lg"
+        className="rounded-lg @min-[600px]:row-span-3 @min-[600px]:grid @min-[600px]:grid-rows-subgrid"
       >
         <Tile
           icon={SquareCheckBigIcon}
