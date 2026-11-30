@@ -14,6 +14,7 @@ import {
   shortDue,
 } from '../../lib/mails';
 import { MISSED } from '../../lib/missed';
+import { READING_ROW } from '../../lib/readingRows';
 import { shortAgo } from '../../lib/shortAgo';
 import { statusTag } from '../../lib/statusTags';
 import { cn } from '../../lib/utils';
@@ -28,7 +29,16 @@ import { useRequestChange } from './useRequestChange';
  * asks, and when it is due; red only once past due. A missed ask ends with "Missed" instead. With
  * nothing asked: the date the mail names, or "Nothing needed".
  */
-type Part = { text: string; late?: boolean; done?: boolean };
+type Part = { text: string; late?: boolean; done?: boolean; reading?: boolean };
+
+/**
+ * The third line's end when the mail asks nothing: a date it names, or "Nothing needed". Not read
+ * yet (owner, 30 Nov 2026): it may still ask something, so the AI's reading shows instead.
+ */
+function nothingAsked(c: Conversation): Part {
+  if (c.reading) return { text: READING_ROW, reading: true };
+  return { text: scheduleLine(c) ?? 'Nothing needed' };
+}
 
 /** The words of the third line, in order. */
 function askParts(c: Conversation): Part[] {
@@ -38,7 +48,7 @@ function askParts(c: Conversation): Part[] {
     (c.application ? null : (c.category && CATEGORY_LABEL[c.category]) || null) ??
     (careerContact(c) ? null : 'Not linked');
   const parts: Part[] = where ? [{ text: where }] : [];
-  if (!asked) return [...parts, { text: scheduleLine(c) ?? 'Nothing needed' }];
+  if (!asked) return [...parts, nothingAsked(c)];
   if (asked.state === 'OPEN') {
     parts.push({ text: requestTitle(asked) });
     if (asked.missed) return [...parts, { text: MISSED.label }];
@@ -62,6 +72,7 @@ function AskLine({ conversation: c }: { conversation: Conversation }) {
       className={cn(
         part.late && 'font-medium text-late',
         part.done && 'strike-done text-text-tertiary',
+        part.reading && 'ai-shimmer',
       )}
       data-done={part.done ? '' : undefined}
     >

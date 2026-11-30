@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import type { DashboardResponse } from '../../contracts/dashboard';
 import { cn } from '../../lib/utils';
+import { EdgeLight } from '../ui/edge-light';
 import { interviewLine, needsActionLine, newMailsLine } from './needsLines';
 
 type Now = DashboardResponse['now'];
@@ -89,17 +90,25 @@ export function NeedsYouNow({ now }: { now: Now }) {
           </Link>
         )}
       />
-      <Tile
-        icon={SquareCheckBigIcon}
-        label="Needs action"
-        count={now.needsAction.count}
-        line={needsActionLine(now.needsAction)}
-        to={(children, className) => (
-          <Link to="/mails" search={{ request: 'open' }} className={className}>
-            {children}
-          </Link>
-        )}
-      />
+      {/* The warm light while a step needs the user, until none does (owner, 30 Nov 2026). The
+          wrapper takes the tile's place in the grid, so the tile's rows still line up. */}
+      <EdgeLight
+        tone="warm"
+        on={now.needsAction.count > 0}
+        className="rounded-lg @min-[600px]:row-span-3 @min-[600px]:grid @min-[600px]:grid-rows-subgrid"
+      >
+        <Tile
+          icon={SquareCheckBigIcon}
+          label="Needs action"
+          count={now.needsAction.count}
+          line={needsActionLine(now.needsAction)}
+          to={(children, className) => (
+            <Link to="/mails" search={{ request: 'open' }} className={className}>
+              {children}
+            </Link>
+          )}
+        />
+      </EdgeLight>
       <Tile
         icon={CalendarIcon}
         label="Interviews coming up"

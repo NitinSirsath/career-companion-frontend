@@ -5,6 +5,7 @@ import type { GmailStatusResponse } from '../../contracts/gmail';
 import { gmailSyncLine } from '../../lib/gmailConnection';
 import { LOOKBACK, LOOKBACK_HELP, syncProblem, useLookbackSave } from './useLookback';
 import { Button } from '../ui/button';
+import { EdgeLight } from '../ui/edge-light';
 import { InlineNotification } from '../ui/notification';
 import { Select } from '../ui/select';
 
@@ -18,10 +19,18 @@ export function GmailSyncNow({ status, sync }: { status: GmailStatusResponse; sy
   return (
     <>
       <span className="text-xs text-text-secondary">{gmailSyncLine(status)}</span>
-      <Button variant="secondary" loading={running} onClick={() => sync.mutate()}>
-        {!running && <RefreshCwIcon size={16} aria-hidden="true" />}
-        {running ? 'Syncing…' : 'Sync now'}
-      </Button>
+      {/* The soft white light runs round it while Gmail syncs (owner, 30 Nov 2026). */}
+      <EdgeLight tone="work" on={running} className="rounded-full">
+        <Button
+          variant="secondary"
+          disabled={running}
+          aria-busy={running || undefined}
+          onClick={() => sync.mutate()}
+        >
+          <RefreshCwIcon size={16} aria-hidden="true" />
+          {running ? 'Syncing…' : 'Sync now'}
+        </Button>
+      </EdgeLight>
     </>
   );
 }

@@ -37,9 +37,12 @@ import { MailType } from './MailType';
 export function ConversationApplication({
   conversation,
   appearance = 'panel',
+  quiet,
 }: {
   conversation: Conversation;
   appearance?: 'cell' | 'row' | 'panel';
+  /** The Next step holds the page's main button: "Create application" steps back (30 Nov 2026). */
+  quiet?: boolean;
 }) {
   const { application } = conversation;
   if (application && appearance === 'row')
@@ -101,7 +104,7 @@ export function ConversationApplication({
         <NoApplication conversation={conversation} appearance={appearance} named />
       </div>
     );
-  return <NoApplication conversation={conversation} appearance={appearance} />;
+  return <NoApplication conversation={conversation} appearance={appearance} quiet={quiet} />;
 }
 
 /** A conversation without an application: why it has none, or the way to give it one. */
@@ -109,11 +112,13 @@ function NoApplication({
   conversation,
   appearance,
   named = false,
+  quiet = false,
 }: {
   conversation: Conversation;
   appearance: 'cell' | 'row' | 'panel';
   /** The row already names the company above: no "Not linked" line. */
   named?: boolean;
+  quiet?: boolean;
 }) {
   // The user said earlier that this mail belongs to no application.
   if (conversation.link === 'IGNORED')
@@ -127,18 +132,26 @@ function NoApplication({
         <span className="text-xs text-text-tertiary">{CAREER_CONTACT.noApplication}</span>
       </div>
     );
-  return <CreateApplication conversation={conversation} appearance={appearance} named={named} />;
+  return (
+    <CreateApplication
+      conversation={conversation}
+      appearance={appearance}
+      named={named}
+      quiet={quiet}
+    />
+  );
 }
 
 /**
  * The create button: quiet in a list row, bordered for a probable fake offer, else the panel's one
  * primary move, full width and 48px tall on phones (owner, 7 Nov 2026).
  */
-function createButtonLook(cell: boolean, quiet: boolean) {
+function createButtonLook(cell: boolean, quiet: boolean, stepBack = false) {
   if (cell) return { variant: 'ghost', size: 'sm', className: '-ml-3' } as const;
   if (quiet) return { variant: 'secondary', size: 'default' } as const;
   return {
-    variant: 'primary',
+    // While the Next step holds the main button, this one keeps its size but not its weight.
+    variant: stepBack ? 'secondary' : 'primary',
     size: 'default',
     className: 'max-md:h-12 max-md:w-full max-md:justify-center',
   } as const;
@@ -157,6 +170,7 @@ function pendingButton(running: boolean, body: LinkConversation | undefined) {
 function LinkButtons({
   conversation,
   cell,
+  stepBack,
   busy,
   pending,
   onLink,
@@ -164,6 +178,7 @@ function LinkButtons({
 }: {
   conversation: Conversation;
   cell: boolean;
+  stepBack: boolean;
   busy: boolean;
   pending: 'link' | 'create' | null;
   onLink: () => void;
@@ -177,7 +192,7 @@ function LinkButtons({
     <div className="flex flex-wrap gap-2 max-md:w-full">
       {first && (
         <Button
-          {...createButtonLook(cell, quiet)}
+          {...createButtonLook(cell, quiet, stepBack)}
           loading={pending === 'link'}
           disabled={busy}
           onClick={onLink}
@@ -187,7 +202,7 @@ function LinkButtons({
       )}
       {!(cell && first) && (
         <Button
-          {...createButtonLook(cell, quiet || !!first)}
+          {...createButtonLook(cell, quiet || !!first, stepBack)}
           loading={pending === 'create'}
           disabled={busy}
           onClick={onCreate}
@@ -203,10 +218,12 @@ function CreateApplication({
   conversation,
   appearance,
   named = false,
+  quiet,
 }: {
   conversation: Conversation;
   appearance: 'cell' | 'row' | 'panel';
   named?: boolean;
+  quiet: boolean;
 }) {
   const link = useLinkConversation(conversation.key);
   const [problem, setProblem] = useState<LinkProblem | null>(null);
@@ -245,6 +262,7 @@ function CreateApplication({
       <LinkButtons
         conversation={conversation}
         cell={cell}
+        stepBack={quiet}
         busy={busy}
         pending={pendingButton(link.isPending, link.variables)}
         onLink={() =>

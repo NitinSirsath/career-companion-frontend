@@ -9,6 +9,7 @@ import { draftProblem, type DraftProblem } from '../../lib/replyDraft';
 import { useIsPhone } from '../layout/useIsPhone';
 import { AiIcon } from '../ui/ai-icon';
 import { Button } from '../ui/button';
+import { EdgeLight } from '../ui/edge-light';
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
 import { InlineNotification } from '../ui/notification';
@@ -29,21 +30,26 @@ export interface ReplyAi {
   onStarted?: () => void;
 }
 
-/** While the AI writes: the box is locked and says so, in the app's grey AI look. */
+/**
+ * While the AI writes: the box is locked and says so, in the app's grey AI look, with the soft
+ * white light running round it until the draft is in (owner, 30 Nov 2026).
+ */
 export function WritingDraft({ model, onStop }: { model: string | null; onStop: () => void }) {
   return (
-    <div
-      role="status"
-      className="flex min-h-32 items-start justify-between gap-3 rounded-lg border border-border-default bg-layer-hover px-4 py-3 text-sm"
-    >
-      <span className="flex flex-wrap items-center gap-1.5">
-        <span className="text-text-secondary">{model ?? 'AI'} ·</span>
-        <span className="ai-shimmer">Writing your reply from the whole conversation</span>
-      </span>
-      <Button type="button" size="sm" variant="secondary" onClick={onStop}>
-        Stop
-      </Button>
-    </div>
+    <EdgeLight tone="work" on className="rounded-lg">
+      <div
+        role="status"
+        className="flex min-h-32 items-start justify-between gap-3 rounded-lg border border-border-default bg-layer-hover px-4 py-3 text-sm"
+      >
+        <span className="flex flex-wrap items-center gap-1.5">
+          <span className="text-text-secondary">{model ?? 'AI'} ·</span>
+          <span className="ai-shimmer">Writing your reply from the whole conversation</span>
+        </span>
+        <Button type="button" size="sm" variant="secondary" onClick={onStop}>
+          Stop
+        </Button>
+      </div>
+    </EdgeLight>
   );
 }
 
