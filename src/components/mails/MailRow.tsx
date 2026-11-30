@@ -11,6 +11,7 @@ import {
   scheduleLine,
 } from '../../lib/mails';
 import { MISSED, missedWhy } from '../../lib/missed';
+import { READING_ROW } from '../../lib/readingRows';
 import { statusTag } from '../../lib/statusTags';
 import { cn } from '../../lib/utils';
 import { getGmailConversationUrl } from '../../utils/gmail';
@@ -57,7 +58,12 @@ const STEP_MARK = { OPEN: '→', REPLIED: '↩', DONE: '✓' } as const;
 export function StepLine({ conversation: c }: { conversation: Conversation }) {
   const asked = c.request;
   if (!asked)
-    return (
+    return c.reading ? (
+      // Not read yet (owner, 30 Nov 2026): it may still ask something.
+      <p className="mt-0.5 truncate">
+        <span className="ai-shimmer">{READING_ROW}</span>
+      </p>
+    ) : (
       <p className="mt-0.5 truncate text-text-secondary">{scheduleLine(c) ?? 'Nothing needed'}</p>
     );
   if (asked.missed)
