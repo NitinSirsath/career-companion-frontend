@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { ArrowDownIcon, ChevronDownIcon } from 'lucide-react';
 import { useSetRequestState } from '../../api/conversations';
+import { useReanalyzing } from '../../api/reanalysis';
 import type {
   ConversationDetail,
   ConversationMail,
@@ -17,25 +18,25 @@ import {
   closesByHand,
   mailDateTime,
   parseSender,
-  REQUEST_STATE_LABEL,
-  requestDetail,
   requestPastDue,
   requestTitle,
   scheduleLine,
 } from '../../lib/mails';
-import { MISSED, missedNote, missedWhy } from '../../lib/missed';
+import { MISSED, missedNote } from '../../lib/missed';
+import { stepAction, stepLight, stepLit, stepTone, stepTopLine } from '../../lib/nextStep';
 import { cn } from '../../lib/utils';
 import { useIsPhone } from '../layout/useIsPhone';
 import { Button } from '../ui/button';
 import { Collapse } from '../ui/collapse';
+import { EdgeLight } from '../ui/edge-light';
 import { ReanalyzeLine } from '../reanalysis/ReanalyzeLine';
 import { OverflowMenu } from '../ui/menu';
-import { Ring } from '../ui/ring';
 import { InlineNotification } from '../ui/notification';
 import { showToast } from '../ui/toast';
 import { ConversationApplication } from './ConversationApplication';
 import { FakeOfferTag } from './FakeOffer';
-import { ReadingReply, StepDue } from './StepParts';
+import { ReadingReply } from './StepParts';
+import { StepMainButton, StepRing, StepTopLine, StepWords } from './StepLook';
 import { ValueParts } from './ValueParts';
 import { isOfflineError } from '../../lib/offline';
 
@@ -70,6 +71,7 @@ function PanelSection({
   title,
   fold = false,
   menu,
+  className,
   children,
 }: {
   title: string;
@@ -77,13 +79,17 @@ function PanelSection({
   fold?: boolean;
   /** A small "⋯" menu at the section's top right. */
   menu?: ReactNode;
+  className?: string;
   children: ReactNode;
 }) {
   const phone = useIsPhone();
   if (fold && phone) return <FoldedSection title={title}>{children}</FoldedSection>;
   return (
     // Laptops (laptop v2, 18 Nov 2026): a flat grey card with a small grey heading.
-    <section aria-label={title} className="flex flex-col gap-2.5 panel p-3.5 max-md:p-4">
+    <section
+      aria-label={title}
+      className={cn('flex flex-col gap-2.5 panel p-3.5 max-md:p-4', className)}
+    >
       <div className="flex min-h-5 items-center justify-between gap-3">
         <h2 className="text-xs font-semibold text-text-secondary">{title}</h2>
         {menu && <div className="-my-1.5 -mr-2">{menu}</div>}
@@ -131,41 +137,6 @@ function StepSourceLink({ detail }: { detail: ConversationDetail }) {
   const source = detail.mails.find((mail) => mail.id === asked.emailId);
   const messageId = askingMessageId(detail);
   return source && messageId ? <AskingMailLink mail={source} messageId={messageId} /> : null;
-}
-
-/**
- * Where the step stands, in grey words under it: "Needs action", "↩ You replied Nov 13", "Done ·
- * Your reply answered it", "Missed · was due Nov 17, 2026 11:00 AM". No coloured label; a fake
- * offer's open step says Probably fake.
- */
-function StepStateLine({ asked, fake }: { asked: ConversationRequest; fake: boolean }) {
-  if (asked.state === 'OPEN' && fake) return <FakeOfferTag />;
-  if (asked.missed)
-    return (
-      <p className="flex flex-wrap gap-x-1 text-xs text-text-secondary">
-        <span>{MISSED.label}</span>
-        <span aria-hidden="true">·</span>
-        <span>{missedWhy(asked)}</span>
-      </p>
-    );
-  const detail = asked.state === 'OPEN' ? null : requestDetail(asked);
-  return (
-    <p className="flex flex-wrap gap-x-1 text-xs text-text-secondary">
-      <span>
-        {asked.state === 'REPLIED' && <span aria-hidden="true">↩ </span>}
-        {REQUEST_STATE_LABEL[asked.state]}
-      </span>
-      {detail && (
-        <>
-          <span aria-hidden="true">·</span>
-          <span>
-            {detail}
-            {asked.state === 'DONE' && asked.closedAt && ` · ${mailDateTime(asked.closedAt)}`}
-          </span>
-        </>
-      )}
-    </p>
-  );
 }
 
 /**
@@ -229,74 +200,87 @@ function panelNote(asked: ConversationRequest): string | null {
 }
 
 /**
- * What the conversation needs now: the request, its due date, its state and what closes it. A
- * closed step has Reopen; a missed one is dim and has Still open in the same place.
+ * What the conversation needs now (owner, 30 Nov 2026, mock `NEXTSTEP-mock/`, "A+"): the line on
+ * top (state and when), the step in the AI's words with the one thing to know in grey, one main
+ * button, and a light round the card while it needs the user, until they act. A closed step has
+ * Reopen; a missed one is dim and has Still open in the same place.
  */
-function NextStep({ detail }: { detail: ConversationDetail }) {
+function NextStep({ detail, onReply }: { detail: ConversationDetail; onReply: () => void }) {
   const { conversation } = detail;
   const change = useSetRequestState(conversation.key);
+  const rereading = useReanalyzing({ kind: 'conversation', key: conversation.key });
   const asked = conversation.request;
   if (!asked) {
     const schedule = scheduleLine(conversation);
     return (
-      <PanelSection title="Next step">
-        <p className="text-sm">{schedule ?? 'Nothing needed from you'}</p>
-        <ReanalyzeLine target={{ kind: 'conversation', key: conversation.key }} />
-      </PanelSection>
+      <EdgeLight tone="work" on={rereading} className="rounded-lg">
+        <PanelSection title="Next step">
+          <p className="text-sm">{schedule ?? 'Nothing needed from you'}</p>
+          <ReanalyzeLine target={{ kind: 'conversation', key: conversation.key }} />
+        </PanelSection>
+      </EdgeLight>
     );
   }
   const title = requestTitle(asked);
   const fake = fakeOfferStep(conversation);
+  const tone = stepTone(asked);
+  const lit = stepLit(tone, fake);
+  const action = stepAction(detail);
   const note = fake ? null : panelNote(asked);
-  const missed = asked.missed !== null;
   const setState = (state: 'DONE' | 'OPEN', toast: string) =>
     change.mutate({ emailId: asked.emailId, state }, { onSuccess: () => showToast(toast) });
   const menu = (
     <StepMenu
       asked={asked}
-      fake={!!fake}
+      fake={fake}
       onDone={() => setState('DONE', `Done: ${title}`)}
       doing={change.isPending}
     />
   );
   return (
-    <PanelSection title="Next step" menu={menu}>
-      {/* Laptop v2 (18 Nov 2026): a ring before the step, its state in grey words under it. */}
-      <div className="flex items-start gap-2.5">
-        <Ring
-          kind={asked.state === 'OPEN' ? 'todo' : 'offer'}
-          size={14}
-          className={cn('mt-[3px]', missed && 'opacity-55')}
-        />
-        <div className="min-w-0 flex-1">
-          <p
-            className={cn(
-              'text-sm break-words',
-              (asked.state === 'DONE' || missed) && 'text-text-secondary',
-            )}
-          >
-            {title}
-          </p>
-          <StepStateLine asked={asked} fake={fake} />
+    <EdgeLight tone={stepLight(tone, rereading)} on={lit || rereading} className="rounded-lg">
+      <PanelSection
+        title="Next step"
+        menu={menu}
+        className={cn(lit && 'edge-open border border-border-default')}
+      >
+        <div className="flex items-center gap-2">
+          <StepRing tone={tone} size={14} />
+          {fake ? (
+            <FakeOfferTag />
+          ) : (
+            <StepTopLine parts={stepTopLine(detail, true)} tone={tone} className="text-xs" />
+          )}
         </div>
-      </div>
-      {!fake && <StepDue asked={asked} />}
-      <ReadingReply detail={detail} />
-      <ReanalyzeLine target={{ kind: 'conversation', key: conversation.key }} />
-      {note && <p className="text-xs text-text-secondary">{note}</p>}
-      <StepBack
-        asked={asked}
-        busy={change.isPending}
-        onBack={(said) => setState('OPEN', `${said}: ${title}`)}
-      />
-      {fake && <p className="text-xs text-text-secondary">{FAKE_OFFER.stepNote}</p>}
-      {change.isError && !isOfflineError(change.error) && (
-        <InlineNotification kind="error">
-          Could not update: {change.error.message}
-        </InlineNotification>
-      )}
-      <StepSourceLink detail={detail} />
-    </PanelSection>
+        <div className="flex flex-col gap-1">
+          <StepWords
+            asked={asked}
+            quiet={!lit}
+            write={lit}
+            clamp={false}
+            className="text-[15px] leading-[21px] font-medium"
+            detailClassName="text-sm"
+          />
+        </div>
+        {action && <StepMainButton action={action} onReply={onReply} rise={lit} />}
+        <ReadingReply detail={detail} />
+        <ReanalyzeLine target={{ kind: 'conversation', key: conversation.key }} />
+        {note && <p className="text-xs text-text-secondary">{note}</p>}
+        <StepBack
+          asked={asked}
+          busy={change.isPending}
+          onBack={(said) => setState('OPEN', `${said}: ${title}`)}
+        />
+        {fake && <p className="text-xs text-text-secondary">{FAKE_OFFER.stepNote}</p>}
+        {change.isError && !isOfflineError(change.error) && (
+          <InlineNotification kind="error">
+            Could not update: {change.error.message}
+          </InlineNotification>
+        )}
+        {/* The main button already shows the asking mail. */}
+        {action?.kind !== 'show' && <StepSourceLink detail={detail} />}
+      </PanelSection>
+    </EdgeLight>
   );
 }
 
@@ -304,7 +288,14 @@ function NextStep({ detail }: { detail: ConversationDetail }) {
  * The job side of a mail's details, beside the conversation: what to do now, the dates the
  * mails name, and the application. What the AI read sits under each mail instead.
  */
-export function JobMailPanel({ detail }: { detail: ConversationDetail }) {
+export function JobMailPanel({
+  detail,
+  onReply,
+}: {
+  detail: ConversationDetail;
+  /** Opens the reply box under the conversation, as the header's Reply does. */
+  onReply: () => void;
+}) {
   const { conversation, mails } = detail;
   const contact = careerContact(conversation);
   const canCreate = !conversation.application && conversation.link !== 'IGNORED' && !contact;
@@ -322,7 +313,7 @@ export function JobMailPanel({ detail }: { detail: ConversationDetail }) {
   ) : (
     <PanelSection title="Application" fold={!oneClick}>
       {canCreate && <p className="text-sm">{noApplicationLine(conversation)}</p>}
-      <ConversationApplication conversation={conversation} />
+      <ConversationApplication conversation={conversation} quiet={stepAction(detail) !== null} />
       {oneClick && !offered && (
         <p className="text-xs text-text-secondary">
           One click. The details come from this mail. Later mails from the same company join it by
@@ -337,7 +328,7 @@ export function JobMailPanel({ detail }: { detail: ConversationDetail }) {
       aria-label="About this job mail"
       className="flex flex-col gap-3 max-md:order-first max-md:gap-2 lg:sticky lg:top-20"
     >
-      <NextStep detail={detail} />
+      <NextStep detail={detail} onReply={onReply} />
       {openOnPhone && applicationCard}
       {dates.length > 0 && (
         <PanelSection title="Key dates" fold>
