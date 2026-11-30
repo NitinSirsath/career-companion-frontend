@@ -8,6 +8,7 @@ import { TopBarActions } from '../layout/Breadcrumb';
 import { CapsuleButton, GlassCapsule } from '../phone/GlassButton';
 import { usePullRefreshAlso, useTabBarSearch } from '../phone/phoneNav';
 import { ITEM_CLASS, POPUP_CLASS } from '../ui/select';
+import { EdgeLight } from '../ui/edge-light';
 import { useRefresh } from '../ui/useRefresh';
 import {
   MailFilterChips,
@@ -197,16 +198,25 @@ export function PhoneMailsTools({ search, onChange }: BarProps) {
   return (
     <>
       <TopBarActions>
-        <GlassCapsule label="Mail tools">
-          {job && (
-            <PhoneFilterMenu
-              search={search}
-              onChange={onChange}
-              onAll={() => setAllFilters(true)}
-            />
-          )}
-          <PhoneMoreMenu syncGmail={syncGmail} />
-        </GlassCapsule>
+        {/* Sync lives in this capsule's ⋯ and in pull to refresh: the soft white light runs round
+            it while Gmail syncs (owner, 30 Nov 2026). No halo: it would shine through the glass. */}
+        <EdgeLight
+          tone="work"
+          on={sync.isPending || gmail.data?.syncStatus === 'SYNCING'}
+          halo={false}
+          className="rounded-full"
+        >
+          <GlassCapsule label="Mail tools">
+            {job && (
+              <PhoneFilterMenu
+                search={search}
+                onChange={onChange}
+                onAll={() => setAllFilters(true)}
+              />
+            )}
+            <PhoneMoreMenu syncGmail={syncGmail} />
+          </GlassCapsule>
+        </EdgeLight>
       </TopBarActions>
       {/* The search slides open under the title and closes the same way (15 Nov 2026). */}
       {job && (
