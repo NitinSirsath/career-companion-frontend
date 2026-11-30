@@ -109,8 +109,21 @@ describe('what the AI read, in one line', () => {
       followUpDate: null,
     });
     expect(keyDates([older, newer])).toEqual([
-      { label: 'Interview', value: '3 Nov', own: false, state: null },
-      { label: 'Assessment due', value: '30 Oct, 11:59 PM IST', own: false, state: null },
+      { label: 'Interview', parts: ['3 Nov'], own: false, state: null },
+      { label: 'Assessment due', parts: ['30 Oct, 11:59 PM IST'], own: false, state: null },
+    ]);
+  });
+
+  it("keeps an interview's date and time apart, so a line breaks only between them", () => {
+    const mail = makeConversationMail({
+      interviewDate: '18 November 2026',
+      interviewTime: '11:00 AM IST',
+      assessmentDeadline: null,
+      actionDeadline: null,
+      followUpDate: null,
+    });
+    expect(keyDates([mail])).toEqual([
+      { label: 'Interview', parts: ['18 November 2026', '11:00 AM IST'], own: false, state: null },
     ]);
   });
 
