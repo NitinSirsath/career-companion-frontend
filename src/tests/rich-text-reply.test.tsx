@@ -61,7 +61,8 @@ function show(path: string) {
 }
 
 const box = async () => {
-  fireEvent.click(await screen.findByRole('button', { name: /^(Reply to|Draft) .*/ }));
+  // The reply bar under the mail, not the Next step's own Reply (owner, 30 Nov 2026).
+  fireEvent.click(await screen.findByRole('button', { name: /^(Reply to .+…$|Draft to )/ }));
   return within(await screen.findByRole('form', { name: 'Reply' }));
 };
 
