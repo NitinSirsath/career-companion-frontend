@@ -36,6 +36,7 @@ import { showToast } from '../ui/toast';
 import { ConversationApplication } from './ConversationApplication';
 import { FakeOfferTag } from './FakeOffer';
 import { ReadingReply, StepDue } from './StepParts';
+import { ValueParts } from './ValueParts';
 import { isOfflineError } from '../../lib/offline';
 
 /** On phones a card that folds: its title is a button, the rest opens under it. */
@@ -340,12 +341,12 @@ export function JobMailPanel({ detail }: { detail: ConversationDetail }) {
       {openOnPhone && applicationCard}
       {dates.length > 0 && (
         <PanelSection title="Key dates" fold>
-          <dl className="grid grid-cols-[110px_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm">
+          <dl className="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm">
             {dates.map((date) => (
               <div key={date.label} className="contents">
                 <dt className="text-text-secondary">{date.label}</dt>
                 <dd className="break-words">
-                  {date.value}
+                  <ValueParts parts={date.parts} />
                   {date.state && <span className="text-text-tertiary"> · {date.state}</span>}
                 </dd>
               </div>
