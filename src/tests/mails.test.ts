@@ -248,21 +248,39 @@ describe('mail parts', () => {
 
   it('lists what the AI read and leaves empty fields out', () => {
     expect(aiReading(makeConversationMail())).toEqual([
-      { label: 'Type', value: 'Interview' },
-      { label: 'Company', value: 'Northwind Robotics' },
-      { label: 'Role', value: 'Senior Platform Engineer' },
-      { label: 'Recruiter', value: 'Priya Nair' },
-      { label: 'Interview', value: 'First round, video' },
-      { label: 'Asked for', value: 'Dates and times you are free next week' },
-      { label: 'Deadline', value: 'Oct 13' },
+      { label: 'Type', parts: ['Interview'] },
+      { label: 'Company', parts: ['Northwind Robotics'] },
+      { label: 'Role', parts: ['Senior Platform Engineer'] },
+      { label: 'Recruiter', parts: ['Priya Nair'] },
+      { label: 'Interview', parts: ['First round', 'video'] },
+      { label: 'Asked for', parts: ['Dates and times you are free next week'] },
+      { label: 'Deadline', parts: ['Oct 13'] },
     ]);
+  });
+
+  it('keeps the parts of a value apart, so a line breaks only between them', () => {
+    const rows = aiReading(
+      makeConversationMail({
+        recruiterEmail: 'priya.nair@northwind-robotics.example',
+        interviewDate: 'Thursday, December 4, 2026',
+        interviewTime: '3:00 PM to 3:45 PM IST',
+      }),
+    );
+    expect(rows).toContainEqual({
+      label: 'Recruiter',
+      parts: ['Priya Nair', 'priya.nair@northwind-robotics.example'],
+    });
+    expect(rows).toContainEqual({
+      label: 'Interview',
+      parts: ['First round', 'video', 'Thursday, December 4, 2026', '3:00 PM to 3:45 PM IST'],
+    });
   });
 
   it("shows a fake offer's warning and never the payment it asks for", () => {
     const rows = aiReading(
       makeConversationMail({ fakeOfferWarning: 'Asks you to pay Rs 8,500 to join' }),
     );
-    expect(rows).toContainEqual({ label: 'Warning', value: 'Asks you to pay Rs 8,500 to join' });
+    expect(rows).toContainEqual({ label: 'Warning', parts: ['Asks you to pay Rs 8,500 to join'] });
     expect(rows.map((row) => row.label)).not.toContain('Asked for');
     expect(rows.map((row) => row.label)).not.toContain('Deadline');
   });
