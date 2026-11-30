@@ -1,0 +1,24 @@
+# Safety rules for every answer of the app site (Cloudflare Pages), for the Google security review
+# (CASA, owner, 30 Nov 2026). The API's answers come from the backend, which sets its own.
+# - Scripts: the app's own files and the two start-up scripts in index.html, by their hash. A change
+#   to those scripts needs new hashes here; src/tests/security-headers.test.ts names them.
+# - Styles and pictures: a mail is shown in a frame on this page and keeps the page's rules, so its
+#   own styles and, after "Show images", its pictures from other sites must be allowed. The frame
+#   runs no scripts (MailBody.tsx).
+# - Pages are never kept by the browser or on the way; the built files in /assets have a fingerprint
+#   in their names, so they are kept for a year.
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-8R0eLCKR9Rnfs9f665lJUUcKrynLQi04e0ubagul7A0=' 'sha256-cYo+ZEZ+8drUoviPRjlVAHvXiJCntmYJJGWyDnMTXPI='; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), browsing-topics=()
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Resource-Policy: same-origin
+  Cache-Control: no-cache, no-store, must-revalidate
+  ! Access-Control-Allow-Origin
+
+/assets/*
+  ! Cache-Control
+  Cache-Control: public, max-age=31536000, immutable

@@ -5,8 +5,10 @@ import { TanStackRouterVite } from '@tanstack/router-plugin/vite'
 import { readFileSync } from 'node:fs'
 import path from 'path'
 import { filesIn, fingerprint, writeVersion, type NamedFile } from './scripts/app-version.ts'
+import { servedWithoutComments } from './scripts/served-files.ts'
 
 const publicDir = path.resolve(import.meta.dirname, 'public')
+const outDir = path.resolve(import.meta.dirname, 'dist')
 
 /**
  * Gives each build its version (`scripts/app-version.ts`): a fingerprint of the page, the files it
@@ -44,6 +46,8 @@ export default defineConfig({
     TanStackRouterVite(),
     react(),
     tailwindcss(),
+    // Before the version, so the version is worked out from the page as it is served.
+    servedWithoutComments(outDir, ['sw.js']),
     versionFile(),
   ],
   resolve: {
