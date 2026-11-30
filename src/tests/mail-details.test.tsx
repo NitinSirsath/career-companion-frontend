@@ -184,7 +184,8 @@ describe('job mail details', () => {
     expect(panel.queryByText(/What the AI read/)).not.toBeInTheDocument();
     expect(mail.getByText('Asks you')).toBeInTheDocument();
     fireEvent.click(mail.getByRole('button', { name: /^AI read:/ }));
-    expect(mail.getByText('First round, video')).toBeInTheDocument();
+    // Each part of a value is whole, so a line breaks only between parts.
+    expect(mail.getByText('First round,').closest('dd')).toHaveTextContent('First round, video');
     expect(mail.getByText(/not the mail's own words/)).toBeInTheDocument();
 
     // The mark ends with the conversation's own key, not the email ID in the URL.
