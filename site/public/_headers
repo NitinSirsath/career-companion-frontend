@@ -1,0 +1,14 @@
+# Safety rules for every answer of the product site (Cloudflare Pages), for the Google security review
+# (CASA, owner, 30 Nov 2026). Scripts: the site's own files and its inline scripts by their hash (the
+# speculation rules every page gets from site/parts/index.ts and the theme script of the NorthList
+# Apply pages); a change to them needs new hashes here, src/tests/security-headers.test.ts names them.
+# Styles and fonts also come from Google Fonts.
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-eflWcNn8MfPvX2YD4hXJnR3x9nRGu0f7tIEq2j/yfPo=' 'sha256-17VB79Fo5CJe2H2GZHa2ScvGwFExXUuBXn7Exnvb0tI=' 'sha256-6ZZmfxIuDNpaZ8w+GPiPGvqAIQaj0/8o6rp03vDWybA='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), browsing-topics=()
+  Cross-Origin-Opener-Policy: same-origin
+  ! Access-Control-Allow-Origin
