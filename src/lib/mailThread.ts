@@ -76,8 +76,9 @@ export function readingSummary(mail: ConversationMail): string {
 
 export interface KeyDate {
   label: string;
-  value: string;
-  /** The app could read it as a date: `value` is in the user's own time, not the mail's words. */
+  /** The date, then its time when the mail gave one apart, so a line breaks only between them. */
+  parts: string[];
+  /** The app could read it as a date: `parts` is in the user's own time, not the mail's words. */
   own: boolean;
   /** "Missed" or "Past due", on the deadline of the request that is still open. */
   state: string | null;
@@ -94,13 +95,18 @@ function dueState(
   return requestPastDue(asked) ? 'Past due' : null;
 }
 
-const dateRow = (
+function dateRow(
   label: string,
-  words: string | null | undefined,
+  words: string | readonly (string | null)[] | null | undefined,
   due: MailDue | null = null,
   state: string | null = null,
-): KeyDate[] =>
-  words ? [{ label, value: due ? dueLabel(due) : words, own: due !== null, state }] : [];
+): KeyDate[] {
+  const parts = (typeof words === 'string' ? [words] : (words ?? [])).filter(
+    (part): part is string => Boolean(part),
+  );
+  if (!parts.length) return [];
+  return [{ label, parts: due ? [dueLabel(due)] : parts, own: due !== null, state }];
+}
 
 /**
  * The dates the mails name, newest mail first. A deadline the app could read is a date in the
@@ -115,13 +121,11 @@ export function keyDates(
   const newestFirst = [...mails].reverse();
   const first = (pick: (mail: ConversationMail) => string | null) =>
     newestFirst.map(pick).find(Boolean) ?? null;
-  const interview = first((mail) =>
-    mail.interviewDate ? [mail.interviewDate, mail.interviewTime].filter(Boolean).join(', ') : null,
-  );
+  const interview = newestFirst.find((mail) => mail.interviewDate);
   const replyBy = newestFirst.find((mail) => mail.actionDeadline);
   const followUp = newestFirst.find((mail) => mail.followUpDate);
   return [
-    ...dateRow('Interview', interview),
+    ...dateRow('Interview', interview && [interview.interviewDate, interview.interviewTime]),
     ...dateRow(
       'Assessment due',
       first((mail) => mail.assessmentDeadline),
