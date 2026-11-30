@@ -1,46 +1,40 @@
-import { useState } from 'react';
 import { Link } from '@tanstack/react-router';
-import { ChevronRightIcon, CircleCheckIcon, MailIcon, RotateCcwIcon } from 'lucide-react';
-import { useSetRequestState } from '../../api/conversations';
-import { useReanalyzing } from '../../api/reanalysis';
-import type { ConversationDetail, ConversationRequest } from '../../contracts/conversation';
-import { reopenNote, showMail, stepNote, stepSource } from '../../lib/jobStep';
+import { ChevronRightIcon } from 'lucide-react';
+import type { ConversationDetail } from '../../contracts/conversation';
 import { keyDates, keyDatesNote } from '../../lib/mailThread';
-import {
-  CAREER_CONTACT,
-  FAKE_OFFER,
-  careerContact,
-  closesByHand,
-  fakeOfferStep,
-  noApplicationLine,
-  requestDetail,
-  requestPastDue,
-  requestTitle,
-  scheduleLine,
-  shortDue,
-} from '../../lib/mails';
-import { MISSED, missedNote } from '../../lib/missed';
-import { isOfflineError } from '../../lib/offline';
-import { cn } from '../../lib/utils';
-import { Ring, StatusBadge } from '../ui/ring';
-import { InlineNotification } from '../ui/notification';
-import { Sheet, SheetAction, SheetGroup } from '../ui/sheet';
+import { CAREER_CONTACT, careerContact, noApplicationLine } from '../../lib/mails';
+import { stepAction } from '../../lib/nextStep';
+import { StatusBadge } from '../ui/ring';
+import { Sheet, SheetGroup } from '../ui/sheet';
 import { Tag } from '../ui/tag';
-import { showToast } from '../ui/toast';
 import { DeclineQuestion } from '../applications/DeclineQuestion';
 import { ConversationApplication } from './ConversationApplication';
-import { ReadingReply, StepDue, StepState } from './StepParts';
-import { PhoneAiRead } from './MailMessageCard';
+import { PhoneNextStep } from './PhoneStep';
 import { ValueParts } from './ValueParts';
-import { ReanalyzeLine } from '../reanalysis/ReanalyzeLine';
 
 /*
  * A job mail's job side on a phone (owner, 13 Nov 2026, approved mock `IOS-LOOK-mock/`): the next
- * step as one row above the conversation, with all of it in a sheet; the way to make the
- * application while there is none; key dates and the application behind ⓘ.
+ * step above the conversation (its look: `PhoneStep.tsx`); the way to make the application while
+ * there is none; key dates and the application behind ⓘ.
  */
 
-const ROW = 'flex min-h-10 items-center gap-[11px] -mx-4 px-[18px] py-[9px] text-[15px]';
+/** The phone's way to make the application, right under the next step (owner, 7 Nov 2026). */
+function PhoneCreateApplication({
+  conversation,
+  quiet,
+}: {
+  conversation: ConversationDetail['conversation'];
+  /** The step holds the page's main button, so this one steps back (owner, 30 Nov 2026). */
+  quiet: boolean;
+}) {
+  return (
+    <section
+      aria-label="Application"
+      className="mt-3 flex flex-col gap-2.5 rounded-2xl bg-surface-subtle px-4 pt-3.5 pb-4 text-[15px]"
+    >
+      <p>{noApplicationLine(conversation)}</p>
+      <ConversationApplication conversation={conversation} quiet={quiet} />
+      {conversation.sameCompanyApplications.length === 0 && (
 
 /**
  * The step's actions: "I did this" or Reopen, "Still open" first while it is missed, and the way
@@ -266,10 +260,17 @@ function PhoneCreateApplication({
 }
 
 /**
- * Above the conversation on a phone: the next step as one row, and the way to make the
- * application while there is none (a probable fake offer keeps it behind ⓘ).
+ * Above the conversation on a phone: the next step, and the way to make the application while
+ * there is none (a probable fake offer keeps it behind ⓘ). `onReply` opens the reply, as the
+ * bottom bar does.
  */
-export function PhoneJobMailTop({ detail }: { detail: ConversationDetail }) {
+export function PhoneJobMailTop({
+  detail,
+  onReply,
+}: {
+  detail: ConversationDetail;
+  onReply: () => void;
+}) {
   const { conversation } = detail;
   const oneTap =
     !conversation.application &&
@@ -279,8 +280,10 @@ export function PhoneJobMailTop({ detail }: { detail: ConversationDetail }) {
   const { application } = conversation;
   return (
     <div role="group" aria-label="About this job mail" className="pb-1.5">
-      <PhoneNextStep detail={detail} />
-      {oneTap && <PhoneCreateApplication conversation={conversation} />}
+      <PhoneNextStep detail={detail} onReply={onReply} />
+      {oneTap && (
+        <PhoneCreateApplication conversation={conversation} quiet={stepAction(detail) !== null} />
+      )}
       {application?.decline && (
         // "Close the application?" right under the step (owner, 17 Nov 2026), not behind ⓘ.
         <section
