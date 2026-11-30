@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import type { ConversationDetail } from '../../contracts/conversation';
 import { modelName } from '../../lib/aiLabels';
 import { askingMessageId } from '../../lib/mailThread';
+import { stepAction } from '../../lib/nextStep';
 import { useIsPhone } from '../layout/useIsPhone';
 import { InlineNotification } from '../ui/notification';
 import { ConversationMenu } from './ConversationMenu';
@@ -25,13 +26,16 @@ export function LoadedMail({
   const [replyAsks, setReplyAsks] = useState(0);
   const phone = useIsPhone();
   if (phone) return <PhoneMailPage detail={detail} />;
+  const openReply = () => setReplyAsks((asks) => asks + 1);
   return (
     <>
       <MailTitle
         title={conversation.subject || '(No subject)'}
         threadId={conversation.threadId}
         breadcrumb={breadcrumb}
-        onReply={() => setReplyAsks((asks) => asks + 1)}
+        onReply={openReply}
+        // The Next step holds the page's main button while it needs the user (owner, 30 Nov 2026).
+        replyQuiet={stepAction(detail) !== null}
         more={<ConversationMenu conversation={conversation} />}
         kicker={<MailKicker conversation={conversation} />}
         mailboxLink={false}
@@ -64,7 +68,7 @@ export function LoadedMail({
             </InlineNotification>
           )}
         </div>
-        <JobMailPanel detail={detail} />
+        <JobMailPanel detail={detail} onReply={openReply} />
       </div>
     </>
   );
