@@ -1,6 +1,6 @@
 import type { ConversationDetail, ConversationRequest } from '../contracts/conversation';
 import { askingMessageId } from './mailThread';
-import { mailDate, mailDateTime, parseSender, repliedLine } from './mails';
+import { mailDate, parseSender, repliedLine } from './mails';
 
 /** Scrolls to a mail of the conversation and flashes it, so the user sees which mail asks. */
 export function showMail(gmailMessageId: string) {
@@ -74,8 +74,9 @@ export function stepSource(
   const source = detail.mails.find((mail) => mail.id === asked.emailId);
   const messageId = askingMessageId(detail);
   if (!source || !messageId) return null;
-  const who = source.sender ? `${parseSender(source.sender).name}'s` : 'this';
-  return { label: `Show ${who} mail, ${mailDateTime(source.receivedAt)}`, messageId };
+  // "Priya Nair's mail · Nov 25" (owner, 30 Nov 2026): who and when, with no label.
+  const who = source.sender ? `${parseSender(source.sender).name}’s mail` : 'The mail';
+  return { label: `${who} · ${mailDate(source.receivedAt)}`, messageId };
 }
 
 /**
