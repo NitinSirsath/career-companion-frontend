@@ -3,6 +3,7 @@ import { Link, type LinkProps } from '@tanstack/react-router';
 import { ChevronRightIcon, ClockIcon } from 'lucide-react';
 import type { DashboardResponse } from '../../contracts/dashboard';
 import { cn } from '../../lib/utils';
+import { EdgeLight } from '../ui/edge-light';
 import { Ring } from '../ui/ring';
 import { interviewLine, needsActionLine, newMailsLine } from './needsLines';
 import { PHONE_HEADING } from './PhoneSection';
@@ -79,14 +80,17 @@ export function PhoneNeedsYou({ now }: { now: DashboardResponse['now'] }) {
         Needs you
       </h2>
       <div className="grid grid-cols-2 gap-2 px-[18px] pt-0.5">
-        <NeedTile
-          lead
-          mark={<Ring kind="interview" />}
-          label="Needs action"
-          count={now.needsAction.count}
-          line={needsActionLine(now.needsAction)}
-          link={{ to: '/mails', search: { request: 'open' } }}
-        />
+        {/* The warm light while a step needs the user, until none does (owner, 30 Nov 2026). */}
+        <EdgeLight tone="warm" on={now.needsAction.count > 0} className="col-span-2 rounded-2xl">
+          <NeedTile
+            lead
+            mark={<Ring kind="interview" />}
+            label="Needs action"
+            count={now.needsAction.count}
+            line={needsActionLine(now.needsAction)}
+            link={{ to: '/mails', search: { request: 'open' } }}
+          />
+        </EdgeLight>
         <NeedTile
           mark={
             now.newJobMails.count > 0 && <span className="size-2 rounded-full bg-action-primary" />
