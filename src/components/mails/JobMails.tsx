@@ -1,13 +1,17 @@
+import type { ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
 import { MailIcon, SearchXIcon } from 'lucide-react';
 import { useSandboxMailbox } from '../../api/appMode';
 import { CONVERSATION_PAGE_SIZE, useConversations } from '../../api/conversations';
 import { useGmailStatus } from '../../api/gmail';
 import { gmailConnectionCopy } from '../../lib/gmailConnection';
+import { readingRows } from '../../lib/readingRows';
+import { cn } from '../../lib/utils';
 import { filtersFromSearch, type MailsSearch } from '../../lib/mails';
 import { MISSED } from '../../lib/missed';
 import { useIsPhone } from '../layout/useIsPhone';
 import { EMPTY_ACTION, EMPTY_ACTION_QUIET, EmptyState } from '../ui/empty-state';
+import { EdgeLight } from '../ui/edge-light';
 import { Pagination } from '../ui/pagination';
 import { SectionError } from '../ui/section-error';
 import { SkeletonRows } from '../ui/skeleton';
@@ -91,6 +95,24 @@ interface JobMailsProps {
   onChange: (changes: Partial<MailsSearch>) => void;
 }
 
+/** The soft white light on a row the AI is reading (owner, 30 Nov 2026): the row moves in a bit. */
+function ReadingLight({
+  on,
+  phone,
+  children,
+}: {
+  on: boolean;
+  phone: boolean;
+  children: ReactNode;
+}) {
+  const inset = phone ? 'mx-2 my-1 rounded-[14px]' : 'my-1 rounded-lg';
+  return (
+    <EdgeLight tone="work" on={on} halo={false} className={cn(on && inset)}>
+      {children}
+    </EdgeLight>
+  );
+}
+
 /**
  * The Job mails list (owner, 3 Nov 2026): one list, newest first unless "Needs action first" is
  * chosen, one row per conversation, then the pages.
@@ -111,6 +133,7 @@ export function JobMails({ search, onChange }: JobMailsProps) {
   // is drawn at once, and so is the last list while the new one loads.
   const listKey = `${isPlaceholderData ? 'placeholder:' : ''}${JSON.stringify(filters)}:${offset}`;
   const rows = useListMotion(items, (conversation) => conversation.key, listKey);
+  const reading = readingRows(items);
 
   if (error)
     return (
@@ -137,7 +160,9 @@ export function JobMails({ search, onChange }: JobMailsProps) {
               {...leavingProps(phase)}
             >
               <div className={phase === 'stay' ? undefined : 'min-h-0 overflow-clip'}>
-                <PhoneMailRow conversation={item} />
+                <ReadingLight on={reading.has(key)} phone>
+                  <PhoneMailRow conversation={item} />
+                </ReadingLight>
               </div>
             </div>
           ))}
@@ -147,7 +172,9 @@ export function JobMails({ search, onChange }: JobMailsProps) {
           {rows.map(({ key, item, phase }) => (
             <li key={key} className={listPhaseClass(phase)} {...leavingProps(phase)}>
               <div className={phase === 'stay' ? undefined : 'min-h-0 overflow-clip'}>
-                <MailRow conversation={item} />
+                <ReadingLight on={reading.has(key)} phone={false}>
+                  <MailRow conversation={item} />
+                </ReadingLight>
               </div>
             </li>
           ))}
