@@ -11,7 +11,8 @@ const freeAIText = FREE_AI_FACTS.find((fact) => fact.term === 'What is sent')!.t
 
 describe('what a reply draft sends', () => {
   it('is named in full in the privacy policy and in both texts shown before AI consent', () => {
-    const draft = 'any hint you type or reply choice you click, and your first name';
+    const draft =
+      'any hint you type or reply choice you click, the reply you ask it to improve, and your first name';
     for (const text of [policy, AI_DATA_SENT_SUMMARY, freeAIText]) expect(text).toContain(draft);
     expect(policy).toContain(
       'Your first name also goes to the AI when you ask it to write a reply, so the draft can end with your name.',
