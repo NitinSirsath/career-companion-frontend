@@ -324,13 +324,49 @@ function jobsView(S: State): View {
     title: 'Which jobs should it apply to?',
     sub: 'Suggested from your resume. Pick one or more.',
     blocked: !S.titles.length,
-    body: \`\${q('Job titles', \`\${opts(titles.map((t) => opt({ type: 'checkbox', name: 'title', value: t, on: S.titles.includes(t) })).join(''))}\${addBox('title', 'Add a job title')}\`, 'one or more')}
-      \${q('Companies to skip', \`\${current}\${others}\${addBox('skip', 'Another company to skip')}\`, 'optional')}
-      \${careerQ(S)}\`,
+    body: `${q('Job titles', `${opts(titles.map((t) => opt({ type: 'checkbox', name: 'title', value: t, on: S.titles.includes(t) })).join(''))}${addBox('title', 'Add a job title')}`, 'one or more')}
+      ${q('Companies to skip', `${current}${others}${addBox('skip', 'Another company to skip')}`, 'optional')}
+      ${careerQ(S)}`,
   };
 }
 
+/** Company career pages, asked here instead of in the chat (they turn on "Your career pages" in the plan). */
+function careerQ(S: State): string {
+  const list = S.careerPages.length ? opts(S.careerPages.map((u) => opt({ type: 'checkbox', name: 'careerPage', value: u, on: true })).join('')) : '';
+  return q('Company career pages', `${list}${addBox('career', 'Paste a careers page, like acme.com/careers')}<p class="hint">Your AI checks them for new jobs at every run.</p>`, 'optional');
+}
 
+/* ── Only what is missing, after an update or a setup that left a gap ── */
+function finishView(S: State): View {
+  const value = (i: number) => S.finishValues[i] ?? '';
+  // Questions with answers to pick come first; typed answers share one list, so the lines sit together
+  const picks = S.finish
+    .map((m, i) => (m.choices?.length ? q(m.ask ?? m.label, opts(m.choices.map((c) => opt({ type: 'radio', name: `f-${i}`, value: c, on: value(i) === c })).join(''))) : ''))
+    .join('');
+  const typed = S.finish
+    .map((m, i) => (m.choices?.length ? '' : `<li><label class="k" for="f-${i}">${esc(m.ask ?? m.label)}</label><input class="field v" type="text" id="f-${i}" data-finish="${i}" value="${esc(value(i))}" placeholder="Optional" autocomplete="off"></li>`))
+    .join('');
+  const n = S.finish.length;
+  const name = S.resume?.firstName ? `${S.resume.firstName}, ` : '';
+  return {
+    title: S.finishReason === 'update' ? `${name}${n === 1 ? 'one new question' : `${n} new questions`}` : `${name}a few things to finish`,
+    sub:
+      S.finishReason === 'update'
+        ? 'NorthList Apply got better and asks these now. Answer once, and your AI fills them in on every form.'
+        : 'Setup missed these. Answer them once, and your AI never stops a form for them.',
+    cta: 'Save',
+    body: `${picks}${typed ? q('A few details', `<ul class="rows">${typed}</ul>`, 'optional') : ''}`,
+  };
+}
+function finishDoneView(S: State): View {
+  return {
+    title: 'Saved.',
+    sub: 'Go back to your AI chat. It is saving these now, so there is nothing to type.',
+    done: true,
+    body: `<p class="status"><i></i>Your AI is saving your answers…</p>
+      <div class="for-ai"><p>For your AI · Nothing after a minute? Type <b>done</b> in the chat.</p><pre id="northlist-answers">${esc(finishAnswers(S))}</pre></div>`,
+  };
+}
 
 /* ── 8 NorthList: a working picture of the app, not a list of claims ── */
 const northListView = (): View => ({
