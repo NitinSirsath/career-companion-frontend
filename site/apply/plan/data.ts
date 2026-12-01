@@ -180,7 +180,7 @@ export const needsPassword = (picks: Counts, facts: Facts) =>
 export const PASSWORD_RULES: [string, string, RegExp][] = [
   ['len', '8 or more characters', /^.{8,}$/],
   ['cap', 'A capital letter', /[A-Z]/],
-  ['num', 'A number', /\\d/],
+  ['num', 'A number', /\d/],
   ['sym', 'A symbol, like ! or #', /[^A-Za-z0-9]/],
 ];
 export const passwordOk = (p: string) => PASSWORD_RULES.every(([, , re]) => re.test(p));
