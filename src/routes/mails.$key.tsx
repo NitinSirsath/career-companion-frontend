@@ -6,6 +6,7 @@ import { LoadedMail } from '../components/mails/LoadedMail';
 import { Breadcrumb } from '../components/layout/Breadcrumb';
 import { SectionError } from '../components/ui/section-error';
 import { SkeletonList } from '../components/ui/skeleton';
+import { mailAlertTag, useCloseAlerts } from '../lib/alerts';
 import { listSearch } from '../lib/listMemory';
 import type { MailsSearch } from '../lib/mails';
 
@@ -20,6 +21,8 @@ function JobMailPage() {
   const { data, error, isLoading, refetch } = useConversation(key);
   const conversation = data?.conversation;
   useMarkSeenOnOpen(conversation);
+  // The alert about this mail is read now.
+  useCloseAlerts(mailAlertTag(key));
 
   // The company (read from the mail, or its application's), else the subject: the page always has a name.
   const company = conversation?.company ?? conversation?.application?.companyName ?? undefined;
