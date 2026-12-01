@@ -8,6 +8,8 @@
  *   limits       lower daily limits from profile.md, "linkedin 15"
  *   careerPages  false when profile.md has no career page addresses
  *   hours        the session limit in hours (default 4)
+ *   passwordNeeded  true when no portal password is saved yet: picking company sites asks for it here.
+ *                No email or other personal fact comes in the link: AI apps keep those out of addresses.
  */
 export type Counts = Record<string, number>;
 export interface Facts {
@@ -16,6 +18,8 @@ export interface Facts {
   limits: Counts;
   careerPages: boolean;
   hours: number;
+  /** No portal password saved yet (credentials.md has a placeholder) */
+  passwordNeeded: boolean;
 }
 export interface Item {
   key: string;
@@ -113,6 +117,7 @@ export function readFacts(hash: string): Facts {
     limits: readCounts(raw.limits),
     careerPages: raw.careerPages !== false,
     hours: Number.isFinite(hours) && hours > 0 && hours <= 24 ? hours : 4,
+    passwordNeeded: raw.passwordNeeded === true,
   };
 }
 
@@ -159,12 +164,26 @@ export function firstNumber(key: string, picks: Counts, facts: Facts): number {
   return Math.min(Math.max(wish, facts.today[key] ?? 0), capOf(key, picks, facts));
 }
 
-/** The plan as the AI writes it in the chat, in the page's order: "linkedin 10, workday 2". */
+/** The plan as the AI writes it in the chat, in the run order the user set: "workday 2, linkedin 10". */
 export function planText(picks: Counts): string {
-  return ALL.filter((i) => (picks[i.key] ?? 0) > 0)
-    .map((i) => `${i.key} ${picks[i.key]}`)
+  return Object.entries(picks)
+    .filter(([key, n]) => KEYS.has(key) && n > 0)
+    .map(([key, n]) => `${key} ${n}`)
     .join(', ');
 }
+
+/** Plan items that make company accounts, so they need the one portal password (owner, 1 Dec 2026). */
+export const COMPANY_KEYS = new Set(['workday', 'company_direct', 'discovery', 'the_reliable_jobs', 'teksystems', 'teksands', 'd4hire', 'supersourcing']);
+export const needsPassword = (picks: Counts, facts: Facts) =>
+  facts.passwordNeeded && Object.entries(picks).some(([k, n]) => n > 0 && COMPANY_KEYS.has(k));
+/** The four needs of the portal password (instructions/setup.md, section 4). */
+export const PASSWORD_RULES: [string, string, RegExp][] = [
+  ['len', '8 or more characters', /^.{8,}$/],
+  ['cap', 'A capital letter', /[A-Z]/],
+  ['num', 'A number', /\\d/],
+  ['sym', 'A symbol, like ! or #', /[^A-Za-z0-9]/],
+];
+export const passwordOk = (p: string) => PASSWORD_RULES.every(([, , re]) => re.test(p));
 
 /** The plan in the user's words: "LinkedIn 10, Workday 2". */
 export const planWords = (counts: Counts) =>
@@ -200,8 +219,35 @@ export const planBlock = (picks: Counts) =>
   ['BEGIN NORTHLIST PLAN', planText(picks), 'END NORTHLIST PLAN'].join('\n');
 
 /** Where this start's picks are kept in the browser: the same facts find them again. */
+export const STORAGE_PREFIX = 'nl-apply-plan:';
 export const storageKey = (facts: Facts) =>
-  `nl-apply-plan:${planText(facts.last)}|${planText(facts.today)}`;
+  `${STORAGE_PREFIX}${planText(facts.last)}|${planText(facts.today)}`;
+
+/**
+ * Picks are kept for one start only (owner, 1 Dec 2026): a page closed and opened again by the AI
+ * finds them, but a later `start` with the same facts opens fresh from the last plan, never an old
+ * "Your plan is set". The AI waits at most 10 minutes for Start (instructions/plan_page.md).
+ */
+export const KEEP_MINUTES = 30;
+export interface Saved {
+  picks: Counts;
+  done: boolean;
+  at: number;
+}
+
+/** The kept picks of this start, or null when there are none or they are older than one start. */
+export function freshSaved(raw: string | null, now: number): Saved | null {
+  let saved: Partial<Saved> | null;
+  try {
+    saved = JSON.parse(raw ?? 'null') as Partial<Saved> | null;
+  } catch {
+    return null;
+  }
+  if (!saved || typeof saved !== 'object' || typeof saved.at !== 'number') return null;
+  const age = now - saved.at;
+  if (!(age >= 0 && age <= KEEP_MINUTES * 60_000)) return null;
+  return { picks: readCounts(saved.picks), done: saved.done === true, at: saved.at };
+}
 
 /** `?demo` samples, for trying the page without an AI. */
 export const SAMPLES: Record<string, Record<string, unknown>> = {
@@ -209,4 +255,5 @@ export const SAMPLES: Record<string, Record<string, unknown>> = {
   today: { last: 'linkedin 10, naukri 2', today: 'linkedin 4', hours: 4 },
   first: { hours: 4 },
   small: { last: 'linkedin 10, workday 2', careerPages: false, limits: 'linkedin 15', hours: 4 },
+  password: { last: 'linkedin 10, workday 2', hours: 4, passwordNeeded: true },
 };
