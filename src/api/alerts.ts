@@ -2,9 +2,12 @@ import { useQuery } from '@tanstack/react-query';
 import { api } from './client';
 import {
   AlertKeyResponseSchema,
+  CheckAlertDeviceResponseSchema,
   TurnOffAlertsResponseSchema,
   TurnOnAlertsResponseSchema,
   type AlertKeyResponse,
+  type CheckAlertDeviceRequest,
+  type CheckAlertDeviceResponse,
   type TurnOffAlertsRequest,
   type TurnOnAlertsRequest,
   type TurnOnAlertsResponse,
@@ -25,6 +28,18 @@ export async function turnOnAlerts(device: TurnOnAlertsRequest): Promise<TurnOnA
 /** Removes this device's push address. Nothing to remove is still a success. */
 export async function turnOffAlerts(device: TurnOffAlertsRequest): Promise<void> {
   TurnOffAlertsResponseSchema.parse(await api.post<unknown>('/api/alerts/devices/off', device));
+}
+
+/**
+ * Whose device this push address is. The server removes an address saved for another user, so
+ * that user's alerts stop coming here.
+ */
+export async function checkAlertDevice(
+  device: CheckAlertDeviceRequest,
+): Promise<CheckAlertDeviceResponse> {
+  return CheckAlertDeviceResponseSchema.parse(
+    await api.post<unknown>('/api/alerts/devices/check', device),
+  );
 }
 
 /**
