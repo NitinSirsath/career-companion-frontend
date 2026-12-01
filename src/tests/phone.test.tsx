@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryHistory, createRouter, RouterProvider } from '@tanstack/react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ApiError, api } from '../api/client';
@@ -472,48 +472,30 @@ describe('phone mail details', () => {
     expect(within(note).getByRole('link', { name: /in Gmail$/ })).toBeInTheDocument();
   });
 
-  it('opens the AI help from ✦ AI in the tool bar, and shrinks it to one row while typing', async () => {
+  it('offers the AI under the empty reply, and Improve at the end of the tool bar once it has text', async () => {
     detail.replyChoices = ['Confirm my availability', 'Request another time'];
-    // The phone's visible screen: as tall as the page until the keyboard comes up.
-    const viewport = Object.assign(new EventTarget(), { height: window.innerHeight, scale: 1 });
-    Object.defineProperty(window, 'visualViewport', { configurable: true, value: viewport });
     show('/mails/thread-1');
     await screen.findByText('Send your available dates');
     fireEvent.click(screen.getByRole('button', { name: 'Reply' }));
     const form = within(await screen.findByRole('form', { name: 'Reply' }));
-    const hintLabel = 'What the AI should say (optional)';
-    // A plain Reply opens on the text; ✦ AI in the glass tool bar opens the AI help (mock #4).
-    expect(form.queryByLabelText(hintLabel)).not.toBeInTheDocument();
+    // The empty reply: the choices side by side and "Tell AI what to say…" under the text.
+    const start = within(await form.findByRole('group', { name: 'Start with AI' }));
+    expect(start.getByRole('button', { name: 'Confirm my availability' })).toBeInTheDocument();
+    const hint = start.getByLabelText('Tell AI what to say (optional)');
+    expect(start.getByRole('button', { name: 'Write with AI' })).toBeInTheDocument();
+    // While the line is in use the choices step aside, so it has room.
+    fireEvent.focus(hint);
+    expect(start.queryByRole('button', { name: 'Confirm my availability' })).toBeNull();
+    fireEvent.blur(hint);
+    expect(start.getByRole('button', { name: 'Confirm my availability' })).toBeInTheDocument();
     const tools = within(screen.getByRole('group', { name: 'Reply tools' }));
     expect(await tools.findByRole('toolbar', { name: 'Format' })).toBeInTheDocument();
-    fireEvent.click(await tools.findByRole('button', { name: 'Reply with AI' }));
-    // The choices side by side, and the hint with its own small Write button.
-    expect(
-      await form.findByRole('button', { name: 'Confirm my availability' }),
-    ).toBeInTheDocument();
-    expect(form.getByLabelText(hintLabel)).toBeInTheDocument();
-    expect(form.getByRole('button', { name: 'Write with AI' })).toBeInTheDocument();
+    expect(tools.queryByRole('button', { name: /Improve/ })).toBeNull();
 
-    // The text has the focus when the sheet opens, but no keyboard is up yet: the box stays.
-    const editor = await replyEditor(form);
-    act(() => {
-      editor.commands.focus();
-    });
-    expect(form.getByLabelText(hintLabel)).toBeInTheDocument();
-
-    // The keyboard comes up: the visible part of the screen gets shorter.
-    act(() => {
-      viewport.height = window.innerHeight - 300;
-      viewport.dispatchEvent(new Event('resize'));
-    });
-    const row = await form.findByRole('button', { name: 'Reply with AI', expanded: false });
-    expect(row).toHaveAttribute('aria-expanded', 'false');
-    expect(form.queryByLabelText(hintLabel)).not.toBeInTheDocument();
-    expect(form.queryByRole('button', { name: 'Confirm my availability' })).not.toBeInTheDocument();
-
-    fireEvent.click(row);
-    expect(form.getByLabelText(hintLabel)).toHaveFocus();
-    expect(form.getByRole('button', { name: 'Confirm my availability' })).toBeInTheDocument();
+    // Typing: the AI start goes, and Improve ends the tool bar.
+    await writeReply(form, 'free tue after 3');
+    await waitFor(() => expect(form.queryByRole('group', { name: 'Start with AI' })).toBeNull());
+    expect(await tools.findByRole('button', { name: /Improve/ })).toBeInTheDocument();
   });
 
   it('puts "Create application" right under the next step, with key dates behind ···', async () => {
@@ -564,14 +546,14 @@ describe('phone mail details', () => {
     expect(fake.getByRole('button', { name: 'Create application' })).toBeInTheDocument();
   });
 
-  it('has AI reply · Reply · Open in Gmail in place of the tab bar, and Back and ··· over the page', async () => {
+  it('has Reply · Open in Gmail in place of the tab bar, and Back and ··· over the page', async () => {
     show('/mails/thread-1');
     await screen.findByText('Send your available dates');
     // A page opened from a list has no tab bar: its own bottom bar floats in its place.
     expect(screen.queryByRole('navigation', { name: 'Main' })).not.toBeInTheDocument();
     const bar = within(screen.getByRole('navigation', { name: 'Mail actions' }));
+    // One way into the reply: its AI help is inside it (owner, 1 Dec 2026).
     expect(bar.getAllByRole('button').map((button) => button.getAttribute('aria-label'))).toEqual([
-      'AI reply',
       'Reply',
       'Open in Gmail',
     ]);
@@ -779,20 +761,5 @@ describe('phone mail details', () => {
     const menu = within(await screen.findByRole('menu', { name: 'More' }));
     expect(menu.getByRole('menuitem', { name: 'Key dates and application' })).toBeInTheDocument();
     expect(menu.getByRole('menuitem', { name: 'Delete from NorthList…' })).toBeInTheDocument();
-  });
-
-  it('opens the reply with the AI hint ready from "AI reply"', async () => {
-    show('/mails/thread-1');
-    await screen.findByText('Send your available dates');
-    const bar = within(screen.getByRole('navigation', { name: 'Mail actions' }));
-    fireEvent.click(bar.getByRole('button', { name: 'AI reply' }));
-    // One Reply sheet, with the AI's help inside it (owner, 13 Nov 2026).
-    expect(await screen.findByRole('dialog', { name: 'Reply' })).toBeInTheDocument();
-    await screen.findByRole('form', { name: 'Reply' });
-    await waitFor(() =>
-      expect(document.activeElement).toBe(
-        screen.getByLabelText('What the AI should say (optional)'),
-      ),
-    );
   });
 });
