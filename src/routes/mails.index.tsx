@@ -11,6 +11,7 @@ import { PhoneMailsPage } from '../components/mails/PhoneMailsPage';
 import { MailSummary } from '../components/mails/MailSummary';
 import { RestrictedList } from '../components/mails/RestrictedList';
 import { SyncLine } from '../components/mails/SyncLine';
+import { NEEDS_ACTION_ALERT, useCloseAlerts } from '../lib/alerts';
 import { rememberListSearch } from '../lib/listMemory';
 import { mailsSearchSchema, type MailsSearch } from '../lib/mails';
 
@@ -42,6 +43,8 @@ function MailsPage() {
 
   // Remembered so the breadcrumb on a mail returns to this exact view.
   useEffect(() => rememberListSearch('/mails', search), [search]);
+  // "3 mails need you" is answered by opening the list.
+  useCloseAlerts(NEEDS_ACTION_ALERT);
 
   if (phone)
     return <PhoneMailsPage search={search} tab={tab} onFilter={filter} onChange={change} />;
