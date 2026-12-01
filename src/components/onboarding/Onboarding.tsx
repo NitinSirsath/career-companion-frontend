@@ -47,7 +47,7 @@ export function Onboarding({ user }: { user: User }) {
   const phone = useIsPhone();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const alerts = useAlertSwitch();
+  const alerts = useAlertSwitch(user.id);
   const installable = useInstallable();
   const steps = stepsFor({ install: installable, alerts: useAlertsPossible(alerts.state) });
   const [asked, setAsked] = useState<OnboardingStep>(user.onboarding?.step ?? 'welcome');

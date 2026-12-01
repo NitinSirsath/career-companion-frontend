@@ -29,6 +29,12 @@ export const ALERT_WORDS: Partial<Record<AlertState, string>> = {
   unsupported: 'Not on this browser',
 };
 
+/** The line under the Alerts switch: what went wrong, or that alerts stopped by themselves. */
+export function alertDetail(state: AlertState, problem: string | null) {
+  if (problem) return problem;
+  return state === 'stopped' ? 'Stopped. Turn on again.' : undefined;
+}
+
 /** NorthList Apply: "Connected" once an active token has been used, else "Not connected". */
 export function applyValue(
   tokens: readonly { status: string; lastUsedAt: string | null }[] | undefined,

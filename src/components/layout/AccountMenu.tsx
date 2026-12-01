@@ -21,7 +21,8 @@ export async function logOutAndLeave() {
     showToast(OFFLINE_CHANGE, { offline: true });
     return;
   }
-  // Alerts for this user stop on this device, while the server still knows who is signed in.
+  // Alerts for this user stop on this device, while the server still knows who is signed in. The
+  // browser drops its push address even when that call fails.
   await turnOffHere().catch(() => undefined);
   // Unsent replies and the copies for offline pages go too: the next person here sees none.
   dropAllKeptReplies();

@@ -4,6 +4,7 @@ import { CircleCheckIcon, CirclePauseIcon, TriangleAlertIcon } from 'lucide-reac
 import { useMutation } from '@tanstack/react-query';
 import { logout, sendResumeRequest, type User } from '../../api/auth';
 import { RESUME_REQUEST_MAX_LENGTH } from '../../contracts/auth';
+import { dropThisDevice } from '../../lib/alerts';
 import { dropAllKeptReplies } from '../../lib/keptReply';
 import { forgetOfflineCopies } from '../../lib/offlineCopy';
 import { Wordmark } from '../layout/Logo';
@@ -14,8 +15,12 @@ import { Textarea } from '../ui/textarea';
 
 type Suspension = NonNullable<User['suspension']>;
 
-/** Signs out without the alerts step: every other request of a suspended account is refused. */
+/**
+ * Signs out without asking the server about alerts: every other request of a suspended account is
+ * refused. The browser still drops its push address, so the next person here gets none of them.
+ */
 async function signOut() {
+  await dropThisDevice();
   dropAllKeptReplies();
   await forgetOfflineCopies().catch(() => undefined);
   await logout().catch(() => undefined);

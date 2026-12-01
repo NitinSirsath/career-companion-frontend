@@ -13,6 +13,7 @@ import { NotFoundPage } from './components/errors/NotFoundPage';
 import { ToastProvider } from './components/ui/toast';
 import { SignInGate } from './components/startup/SignInGate';
 import { SuspendedPage } from './components/admin/SuspendedPage';
+import { AlertsCheck } from './components/startup/AlertsCheck';
 import { fetchLiveVersion, reloadInPlace, startQuietUpdates } from './lib/quietUpdate';
 import { appVersion } from './lib/appVersion';
 import { watchMissingParts } from './lib/missingPart';
@@ -59,7 +60,8 @@ if (import.meta.env.PROD) startServiceWorker();
 
 /**
  * The app opens only once it knows who is signed in; until then the start-up screen shows. A
- * suspended account sees only the suspended page (owner, 18 Nov 2026).
+ * suspended account sees only the suspended page (owner, 18 Nov 2026). A signed-in user's alerts
+ * on this device are checked once as the app opens.
  */
 function App() {
   return (
@@ -68,7 +70,10 @@ function App() {
         user?.suspension ? (
           <SuspendedPage suspension={user.suspension} />
         ) : (
-          <RouterProvider router={router} context={{ user }} />
+          <>
+            {user && <AlertsCheck userId={user.id} />}
+            <RouterProvider router={router} context={{ user }} />
+          </>
         )
       }
     </SignInGate>

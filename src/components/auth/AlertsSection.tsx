@@ -28,8 +28,8 @@ function Line({ tone, children }: { tone: 'on' | 'off' | 'blocked'; children: Re
  * turns alerts on for this phone or computer; turning on sends a first alert to show it works.
  * Hidden while the server has no alert keys.
  */
-export function AlertsSection() {
-  const { state, busy, firstAlertSent, problem, turnOn, turnOff } = useAlertSwitch();
+export function AlertsSection({ userId }: { userId: string }) {
+  const { state, busy, firstAlertSent, problem, turnOn, turnOff } = useAlertSwitch(userId);
   if (!state) return null;
 
   return (
@@ -92,7 +92,7 @@ function AlertBody({
           On iPhone and iPad, alerts work only in the NorthList app on your Home Screen:
         </p>
         <ol className="list-decimal pl-5 text-sm text-text-secondary">
-          <li>Tap Share, then "Add to Home Screen".</li>
+          <li>Tap ⋯, then Share, then Add to Home Screen. Keep “Open as Web App” on.</li>
           <li>Open NorthList from the Home Screen.</li>
           <li>Come back here and turn alerts on.</li>
         </ol>
@@ -100,9 +100,12 @@ function AlertBody({
     );
   if (state === 'unsupported')
     return <p className="text-sm text-text-secondary">This browser cannot show alerts.</p>;
+  // Stopped: this user turned alerts on here, and the browser lost them by itself.
   return (
     <>
-      <Line tone="off">Off on this device.</Line>
+      <Line tone="off">
+        {state === 'stopped' ? 'Alerts stopped on this device.' : 'Off on this device.'}
+      </Line>
       <Button variant="tertiary" className="w-fit" loading={busy} onClick={onOn}>
         Turn on alerts
       </Button>

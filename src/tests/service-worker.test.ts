@@ -247,6 +247,42 @@ describe('push alerts', () => {
     });
   });
 
+  it('a mail alert keeps its own tag, and a tap opens that mail', async () => {
+    await push({
+      title: 'Acme Labs',
+      body: 'Reply with three times you are free for a call this week',
+      url: '/mails/thread-9',
+      tag: 'mail-thread-9',
+    });
+    expect(showNotification).toHaveBeenCalledWith(
+      'Acme Labs',
+      expect.objectContaining({ tag: 'mail-thread-9', data: { url: '/mails/thread-9' } }),
+    );
+    const open = { url: `${ORIGIN}/dashboard`, focus: vi.fn(), navigate: vi.fn() };
+    windows = [open];
+    await run('notificationclick', {
+      notification: { close: vi.fn(), data: { url: '/mails/thread-9' } },
+    });
+    expect(open.navigate).toHaveBeenCalledWith(`${ORIGIN}/mails/thread-9`);
+  });
+
+  it('"3 mails need you" is one alert, and a tap opens the list with its filter', async () => {
+    await push({
+      title: 'NorthList',
+      body: '3 mails need you: Acme Labs, Initech and Globex',
+      url: '/mails?request=open',
+      tag: 'needs-action',
+    });
+    expect(showNotification).toHaveBeenCalledWith(
+      'NorthList',
+      expect.objectContaining({ tag: 'needs-action', data: { url: '/mails?request=open' } }),
+    );
+    await run('notificationclick', {
+      notification: { close: vi.fn(), data: { url: '/mails?request=open' } },
+    });
+    expect(openWindow).toHaveBeenCalledWith(`${ORIGIN}/mails?request=open`);
+  });
+
   it('never opens another site, and copes with a message it cannot read', async () => {
     await push({ title: 'Acme', body: 'x', url: 'https://evil.example/' });
     await push({ title: 'Acme', body: 'x', url: '//evil.example/' });

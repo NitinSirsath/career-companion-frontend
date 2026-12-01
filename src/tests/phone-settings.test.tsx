@@ -14,8 +14,14 @@ import type { User } from '../api/auth';
 import { SuspendedPage } from '../components/admin/SuspendedPage';
 import type { AdminAccount, AdminOverview } from '../contracts/admin';
 import type { AdminMessagesResponse } from '../contracts/messages';
+import { alertState } from '../lib/alerts';
 import { routeTree } from '../routeTree.gen';
 
+// The real browser parts, wrapped so a test can give this phone's alerts a state.
+vi.mock('../lib/alerts', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../lib/alerts')>();
+  return { ...real, alertState: vi.fn(real.alertState) };
+});
 vi.mock('../api/client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../api/client')>()),
   api: {
@@ -84,8 +90,11 @@ const SENT: AdminMessagesResponse = {
 };
 
 let mine: { messages: { id: string; text: string; sentAt: string }[] };
+/** The server's alert key; none unless a test gives one, so the Alerts row stays hidden. */
+let alertKey: { available: boolean; publicKey: string | null } | null;
 
 function answer(url: string) {
+  if (url === '/api/alerts/key' && alertKey) return alertKey;
   if (url === '/api/admin') return OVERVIEW;
   if (url === '/api/admin/free-ai-money')
     return { state: 'OK', todayUsd: 0.42, monthUsd: 3.1, limitUsd: 10, leftUsd: 6.18 };
@@ -122,6 +131,7 @@ beforeEach(() => {
   desktopWidth = window.innerWidth;
   setWidth(PHONE_WIDTH);
   mine = { messages: [] };
+  alertKey = null;
   vi.mocked(api.get).mockImplementation(async (url: string) => answer(url));
   vi.mocked(api.post).mockResolvedValue({});
   vi.mocked(api.getGmailStatus).mockResolvedValue({
@@ -142,6 +152,8 @@ afterEach(() => {
   cleanup();
   setWidth(desktopWidth);
   vi.clearAllMocks();
+  // Back to the real browser parts.
+  vi.mocked(alertState).mockReset();
 });
 
 describe('the Settings tab', () => {
@@ -159,6 +171,16 @@ describe('the Settings tab', () => {
     ).toBeNull();
     expect(screen.queryByRole('heading', { name: 'Owner' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Sign out' })).toBeInTheDocument();
+  });
+
+  it('says when alerts stopped on this phone, under the switch that turns them on again', async () => {
+    alertKey = { available: true, publicKey: 'key' };
+    vi.mocked(alertState).mockResolvedValue('stopped');
+    show(USER, '/settings');
+    const alerts = await screen.findByRole('switch', { name: 'Alerts on this phone' });
+    expect(alerts).not.toBeChecked();
+    expect(screen.getByText('Stopped. Turn on again.')).toBeInTheDocument();
+    expect(alertState).toHaveBeenCalledWith('key', USER.id);
   });
 
   it('shows Owner › Admin with what needs a look, for an admin only', async () => {

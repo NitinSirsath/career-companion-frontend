@@ -7,7 +7,14 @@ import { api } from '../../api/client';
 import { useGmailStatus } from '../../api/gmail';
 import { needsALook } from '../../lib/admin';
 import { openInstall, useInstall } from '../../lib/install';
-import { adminValue, aiValue, ALERT_WORDS, applyValue, gmailValue } from '../../lib/settingsTab';
+import {
+  adminValue,
+  aiValue,
+  ALERT_WORDS,
+  alertDetail,
+  applyValue,
+  gmailValue,
+} from '../../lib/settingsTab';
 import { THEME_CHOICES } from '../../lib/theme';
 import { useAlertSwitch } from '../auth/useAlertSwitch';
 import { logOutAndLeave } from '../layout/AccountMenu';
@@ -83,8 +90,8 @@ function SandboxRow() {
 }
 
 /** Alerts on this phone: a switch, or why it cannot be switched here (the Account page tells more). */
-function AlertsRow() {
-  const alerts = useAlertSwitch();
+function AlertsRow({ userId }: { userId: string }) {
+  const alerts = useAlertSwitch(userId);
   if (!alerts.state) return null;
   const words = ALERT_WORDS[alerts.state];
   if (words)
@@ -104,7 +111,7 @@ function AlertsRow() {
           onCheckedChange={() => void (on ? alerts.turnOff() : alerts.turnOn())}
         />
       }
-      detail={alerts.problem ?? undefined}
+      detail={alertDetail(alerts.state, alerts.problem)}
     >
       Alerts
     </PlainRow>
@@ -125,13 +132,14 @@ function InstallRow() {
 /** How the app looks, alerts and installing: things that belong to this phone. */
 function ThisPhoneRows() {
   const { theme } = useTheme();
+  const userId = useRouteContext({ from: '__root__', select: (context) => context.user?.id });
   const look = THEME_CHOICES.find((choice) => choice.value === theme)?.label;
   return (
     <PlainSection label="This phone">
       <PlainLinkRow to="/settings/appearance" value={look}>
         Appearance
       </PlainLinkRow>
-      <AlertsRow />
+      {userId && <AlertsRow userId={userId} />}
       <InstallRow />
     </PlainSection>
   );
