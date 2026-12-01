@@ -183,24 +183,24 @@ const linkRow = (id: string, label: string, value: string) =>
 
 /** Name and contact, fixed on the page instead of in the chat. */
 const contactInput = (key: keyof Resume, label: string, value: unknown, attrs = '') =>
-  \`<label class="ct"><span>\${label}</span><input class="field" type="text" data-contact="\${key}" value="\${esc(value ?? '')}" \${attrs}></label>\`;
+  `<label class="ct"><span>${label}</span><input class="field" type="text" data-contact="${key}" value="${esc(value ?? '')}" ${attrs}></label>`;
 function contactRows(S: State, R: Resume): string {
-  const edit = \`<button type="button" class="link" id="edit-contact">\${S.editContact ? 'Done' : 'Edit'}</button>\`;
+  const edit = `<button type="button" class="link" id="edit-contact">${S.editContact ? 'Done' : 'Edit'}</button>`;
   if (!S.editContact)
-    return \`<div><span class="k">Name</span><span class="v"><b>\${esc(R.firstName)} \${esc(R.lastName)}</b></span></div>\`;
-  return \`<div class="ct-edit"><span class="k">Name and contact</span><span class="v ct-grid">
-      \${contactInput('firstName', 'First name', R.firstName, 'autocomplete="given-name"')}
-      \${contactInput('lastName', 'Last name', R.lastName, 'autocomplete="family-name"')}
-      \${contactInput('email', 'Email', R.email, 'type="email" autocomplete="email" spellcheck="false"').replace('type="text" ', '')}
-      \${contactInput('phoneCountryCode', 'Code', R.phoneCountryCode, 'inputmode="tel" autocomplete="tel-country-code"')}
-      \${contactInput('phoneNumber', 'Phone', R.phoneNumber, 'type="tel" autocomplete="tel-national"').replace('type="text" ', '')}
-      \${contactInput('city', 'City', R.city, 'autocomplete="address-level2"')}
-    </span>\${edit}</div>\`;
+    return `<div><span class="k">Name</span><span class="v"><b>${esc(R.firstName)} ${esc(R.lastName)}</b></span></div>`;
+  return `<div class="ct-edit"><span class="k">Name and contact</span><span class="v ct-grid">
+      ${contactInput('firstName', 'First name', R.firstName, 'autocomplete="given-name"')}
+      ${contactInput('lastName', 'Last name', R.lastName, 'autocomplete="family-name"')}
+      ${contactInput('email', 'Email', R.email, 'type="email" autocomplete="email" spellcheck="false"').replace('type="text" ', '')}
+      ${contactInput('phoneCountryCode', 'Code', R.phoneCountryCode, 'inputmode="tel" autocomplete="tel-country-code"')}
+      ${contactInput('phoneNumber', 'Phone', R.phoneNumber, 'type="tel" autocomplete="tel-national"').replace('type="text" ', '')}
+      ${contactInput('city', 'City', R.city, 'autocomplete="address-level2"')}
+    </span>${edit}</div>`;
 }
 const contactLine = (S: State, R: Resume) =>
   S.editContact
     ? ''
-    : \`<div><span class="k">Contact</span><span class="v">\${esc(R.email)}<small>\${esc(R.phoneCountryCode)} \${esc(R.phoneNumber)} · \${esc(R.city)}, \${esc(R.country)}</small></span><button type="button" class="link" id="edit-contact">Edit</button></div>\`;
+    : `<div><span class="k">Contact</span><span class="v">${esc(R.email)}<small>${esc(R.phoneCountryCode)} ${esc(R.phoneNumber)} · ${esc(R.city)}, ${esc(R.country)}</small></span><button type="button" class="link" id="edit-contact">Edit</button></div>`;
 
 function aboutView(S: State): View {
   const R = S.resume ?? { firstName: '' };
@@ -209,14 +209,14 @@ function aboutView(S: State): View {
     sub: 'From your resume. Forms use these facts as they are.',
     cta: S.editJobs ? 'Save and continue' : "Yes, that's me",
     blocked: badDates(S.jobs),
-    body: \`<dl class="rows">
-        \${contactRows(S, R)}
-        \${S.jobs.map((j, i) => jobRow(S, j, i)).join('')}
-        <div><span class="k">Experience</span><span class="v" id="total-years">\${totalYears(S.jobs)}</span><button type="button" class="link" id="edit-jobs">\${S.editJobs ? 'Done' : 'Fix dates'}</button></div>
-        \${educationRows(S, R)}
-        \${contactLine(S, R)}
+    body: `<dl class="rows">
+        ${contactRows(S, R)}
+        ${S.jobs.map((j, i) => jobRow(S, j, i)).join('')}
+        <div><span class="k">Experience</span><span class="v" id="total-years">${totalYears(S.jobs)}</span><button type="button" class="link" id="edit-jobs">${S.editJobs ? 'Done' : 'Fix dates'}</button></div>
+        ${educationRows(S, R)}
+        ${contactLine(S, R)}
       </dl>
-      \${q('Your links', \`<ul class="rows">\${linkRow('linkedin', 'LinkedIn', S.linkedin)}\${linkRow('github', 'GitHub', S.github)}\${linkRow('portfolio', 'Portfolio', S.portfolio)}</ul>\`, 'from your resume')}\`,
+      ${q('Your links', `<ul class="rows">${linkRow('linkedin', 'LinkedIn', S.linkedin)}${linkRow('github', 'GitHub', S.github)}${linkRow('portfolio', 'Portfolio', S.portfolio)}</ul>`, 'from your resume')}`,
   };
 }
 
