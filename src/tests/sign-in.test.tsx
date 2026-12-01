@@ -115,7 +115,9 @@ describe('login page', () => {
     ).toBeVisible();
     expect(screen.getByText('Google will show a warning.')).toBeVisible();
     expect(
-      screen.getByText(/not yet verified by Google\. On that screen, choose Advanced/),
+      screen.getByText(
+        /still in Google's security review for Gmail apps, so places are limited to 40 for now\. On Google's screen, choose Advanced/,
+      ),
     ).toBeVisible();
     expect(screen.getByLabelText('Password')).toBeInTheDocument();
     expect(screen.queryByRole('form', { name: 'Create test user' })).not.toBeInTheDocument();
@@ -156,7 +158,7 @@ describe('login page', () => {
     // The first notice; the Google warning is the second.
     const notice = screen.getAllByRole('status')[0];
     expect(notice).toHaveTextContent(
-      "The NorthList beta is full. Leave your email and we'll send you an invite when NorthList opens to everyone.",
+      "The NorthList beta is full. Places are limited to 40 until Google's security review is done. Leave your email and we'll send you an invite when more places open.",
     );
     expect(googleSignInProblem('beta_full')).toBe(notice.textContent);
     expect(screen.getByRole('form', { name: 'Get an invite' })).toBeInTheDocument();
@@ -201,7 +203,9 @@ describe('login page on phones', () => {
     expect(screen.getByText('New here? This creates your account.')).toBeVisible();
     expect(screen.getByText('Google will show a warning.')).toBeVisible();
     expect(
-      screen.getByText('NorthList is in early beta. Tap Advanced, then continue to NorthList.'),
+      screen.getByText(
+        "In beta and still in Google's security review, so places are limited to 40. Tap Advanced, then continue.",
+      ),
     ).toBeVisible();
     expect(screen.queryByText(/Every job mail, what it needs/)).not.toBeInTheDocument();
     expect(screen.queryByText('or sign in with email')).not.toBeInTheDocument();

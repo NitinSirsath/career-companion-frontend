@@ -13,6 +13,11 @@ interface Release {
 
 export const RELEASES: Release[] = [
   {
+    date: '2026-12-01',
+    title: '40 beta places, for now',
+    text: "NorthList reads Gmail, so Google asks for an outside security review before it can open to more people. Until that review is done, the beta has 40 places. Accounts that already exist keep working. When the places are taken, the sign-in page lets you ask for an invite.",
+  },
+  {
     date: '2026-11-04',
     title: 'A calmer, clearer NorthList',
     text: 'A new look across the app: softer colours, rounded corners and grey panels, with a dark mode to match. The Mails page is one list, newest first: each mail shows its next step with an arrow and its due date, and a line at the top says how many mails need you. A new sign-in page, with Continue with Google first.',

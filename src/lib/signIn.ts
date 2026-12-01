@@ -29,7 +29,7 @@ export function signInProblem(error: unknown): string {
 export const BETA_FULL = 'beta_full';
 export const BETA_FULL_TITLE = 'The NorthList beta is full.';
 export const BETA_FULL_TEXT =
-  "Leave your email and we'll send you an invite when NorthList opens to everyone.";
+  "Places are limited to 40 until Google's security review is done. Leave your email and we'll send you an invite when more places open.";
 
 /** The message for the `error` the backend adds to the login address after Google sign-in. */
 export function googleSignInProblem(code: string): string {
