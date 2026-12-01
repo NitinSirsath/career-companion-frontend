@@ -220,4 +220,24 @@ describe('the page', () => {
   it('says Done in the tab title once saved, which the AI watches for', () => {
     expect(site('apply/run/run.ts')).toContain("'Done · Today’s run · NorthList Apply'");
   });
+
+  it('has Not now next to Save, read back like the user’s `later`', () => {
+    const page = site('apply/run/run.ts');
+    expect(page).toContain('id="not-now">Not now</button>');
+    expect(page).toContain('BEGIN NORTHLIST ANSWERS\\n\\n## Later\\n\\nEND NORTHLIST ANSWERS');
+    expect(page).toContain(
+      "['Okay, later.', 'Your AI asks again at your next start, before the plan. Nothing to type.']",
+    );
+  });
+
+  it('keeps answers with their time, and never brings back an old or finished page', () => {
+    const page = site('apply/run/run.ts');
+    expect(page).toContain('JSON.stringify({ answers, done, at: Date.now() })');
+    expect(page).toMatch(
+      /key\.startsWith\(STORAGE_PREFIX\)[\s\S]*?keptFresh\(old\?\.at, old\?\.done === true, now\)\) localStorage\.removeItem\(key\)/,
+    );
+    expect(storageKey(readRun(link({ mode: 'questions', waiting: [NIGHT] }))!)).toMatch(
+      /^nl-apply-run:/,
+    );
+  });
 });
