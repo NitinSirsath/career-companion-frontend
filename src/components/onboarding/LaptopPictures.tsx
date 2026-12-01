@@ -391,7 +391,7 @@ function TourReply() {
       </div>
       <div className="mt-2.5 flex items-center gap-2">
         <Button variant="secondary" size="sm" tabIndex={-1}>
-          <AiIcon aria-hidden="true" /> AI
+          <AiIcon aria-hidden="true" /> Improve
         </Button>
         <Button size="sm" className="ml-auto" tabIndex={-1}>
           Send
