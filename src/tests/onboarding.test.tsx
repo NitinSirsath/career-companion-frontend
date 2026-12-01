@@ -18,10 +18,16 @@ import {
   stepsFor,
 } from '../lib/onboarding';
 import { FREE_AI_CONSENT } from '../lib/freeAI';
+import { alertState } from '../lib/alerts';
 import { resetInstallForTests, startInstallWatch } from '../lib/install';
 import { transition } from '../lib/viewTransition';
 import { makeAISettings } from './fixtures';
 
+// The real browser parts, wrapped so a test can give this device's alerts a state.
+vi.mock('../lib/alerts', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../lib/alerts')>();
+  return { ...real, alertState: vi.fn(real.alertState) };
+});
 vi.mock('../api/client', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../api/client')>();
   return {
@@ -229,6 +235,8 @@ afterEach(() => {
   vi.clearAllMocks();
   vi.unstubAllGlobals();
   resetOnboardingForTests();
+  // Back to the real browser parts.
+  vi.mocked(alertState).mockReset();
 });
 
 describe('the first run page', () => {
@@ -341,5 +349,36 @@ describe('the first run page', () => {
     expect(prompt).toHaveBeenCalledTimes(1);
     resetInstallForTests();
     localStorage.clear();
+  });
+
+  it('shows the iPhone Home Screen taps, with Share under ⋯', async () => {
+    const agent = navigator.userAgent;
+    Object.defineProperty(navigator, 'userAgent', {
+      value:
+        'Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) Version/26.1 Mobile Safari/604.1',
+      configurable: true,
+    });
+    try {
+      renderApp(newUser({ step: 'install' }));
+      expect(await screen.findByText('Tap ⋯, then Share')).toBeInTheDocument();
+      expect(screen.getByText('Tap “Add to Home Screen”')).toBeInTheDocument();
+      expect(screen.getByText('Keep “Open as Web App” on, then tap Add')).toBeInTheDocument();
+    } finally {
+      Object.defineProperty(navigator, 'userAgent', { value: agent, configurable: true });
+    }
+  });
+
+  it('offers Turn on alerts when alerts stopped on this device, as when they are off', async () => {
+    vi.mocked(api.get).mockImplementation(async (path: string) => {
+      if (path === '/api/alerts/key') return { available: true, publicKey: 'key' };
+      throw new Error(`unexpected GET ${path}`);
+    });
+    vi.mocked(alertState).mockResolvedValue('stopped');
+    renderApp(newUser({ step: 'alerts' }));
+    expect(
+      await screen.findByRole('heading', { name: 'Know when a company replies' }),
+    ).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Turn on alerts' })).toBeEnabled();
+    expect(alertState).toHaveBeenCalledWith('key', 'u');
   });
 });
