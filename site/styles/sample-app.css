@@ -140,11 +140,26 @@
 .sa-reply .to { font-size: 12px; color: var(--text-2); }
 .sa-x { width: 28px; height: 28px; display: grid; place-items: center; border: 0; border-radius: 50%; background: none; color: var(--text-2); cursor: pointer; margin-right: -6px; }
 .sa-x:hover { background: var(--bg-2); color: var(--text); }
-.sa-reply .aihelp { margin: 0; }
-.sa-reply .chip { height: 30px; font-size: 13px; border-color: var(--line-2); }
-.sa-reply .sa-hint { flex: 1; min-width: 0; height: 30px; border: 1px solid var(--line-2); border-radius: 999px; background: var(--bg); padding: 0 12px; font: 13px var(--sans); color: var(--text); }
-.sa-reply .sa-hint::placeholder { color: var(--text-3); }
-.sa-reply .hintrow .sa-btn { height: 30px; }
+.sa-reply .chip { height: 30px; font-size: 13px; border-color: var(--line-2); border-radius: 999px; }
+/* Under the empty reply: the AI's choices and "Tell AI what to say…" with its arrow inside (owner, 1 Dec 2026) */
+.aistart { display: flex; flex-direction: column; gap: 8px; }
+.sa-reply .aistart { padding: 0 16px 12px; }
+.askline { position: relative; display: flex; align-items: center; }
+.askline .ic { position: absolute; left: 11px; color: var(--text-2); pointer-events: none; }
+.askline .sa-hint { flex: 1; min-width: 0; height: 34px; border: 1px solid var(--line-2); border-radius: 10px; background: var(--bg); padding: 0 40px 0 34px; font: 13px var(--sans); color: var(--text); outline: none; }
+.askline .sa-hint::placeholder { color: var(--text-3); }
+.askline .go { position: absolute; right: 4px; width: 26px; height: 26px; display: grid; place-items: center; border: 0; border-radius: 50%; background: var(--bg-3); color: var(--text-2); cursor: pointer; }
+.askline:has(.sa-hint:not(:placeholder-shown)) .go { background: var(--action-primary, var(--text)); color: var(--action-primary-text, var(--bg)); }
+/* Once the reply has text: Improve before Send, its menu growing up from it; then who wrote it, with Undo */
+.sa-improve { position: relative; display: inline-flex; }
+.sa-improve > .sa-btn { border-radius: 999px; }
+.sa-menu.improve button { color: var(--text); }
+.sa-menu.improve { top: auto; bottom: calc(100% + 8px); right: 0; min-width: 210px; border-radius: 14px; transform-origin: 90% 100%; }
+.sa-reply .sa-menu.improve button { min-height: 34px; font-size: 13px; }
+.sa-ainote { margin: 0 0 12px; font-size: 12px; line-height: 16px; color: var(--text-2); }
+.sa-ainote .undo { border: 0; background: none; padding: 0; font: inherit; font-weight: 600; color: var(--text); cursor: pointer; }
+.sa-reply .edge-light { margin: 12px 16px; border-radius: 12px; }
+.sa-reply .edge-light .sa-writing { min-height: 126px; border-radius: 12px; background: var(--bg-2); }
 .sa-reply .editor { margin: 0 -16px; border-top: 1px solid var(--line); background: transparent; }
 .sa-reply .editor .tb { border-bottom-color: var(--line); }
 .sa-reply .editor .tb span { width: 28px; height: 28px; border-radius: 8px; }
@@ -402,15 +417,18 @@ button.sa-grow:active { background: var(--bg-3); transition: none; }
 .sa-dl dd { margin: 0; }
 .sa-sheet .to { display: flex; align-items: center; gap: 8px; padding: 6px 0 10px; border-bottom: 0.5px solid var(--line-2); font-size: 15px; color: var(--text-2); }
 .sa-sheet .to span { padding: 2px 10px; border-radius: 12px; background: var(--bg-2); color: var(--text); }
-.sa-sheet .aihelp { display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 16px; background: var(--bg-2); }
-.sa-sheet .aihelp .lbl { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; line-height: 18px; font-weight: 600; color: var(--text-2); }
-.sa-sheet .chips { gap: 8px; }
-.sa-sheet .chip { height: auto; min-height: 36px; padding: 7px 14px; border: 0; background: var(--sheet-bg); font-size: 15px; line-height: 20px; white-space: normal; text-align: left; }
-.sa-sheet .hintrow { display: flex; gap: 8px; flex-wrap: nowrap; }
-.sa-sheet .sa-hint { flex: 1; min-width: 0; height: 40px; border: 0; border-radius: 20px; background: var(--sheet-bg); padding: 0 14px; font: 16px var(--sans); color: var(--text); outline: none; }
-.sa-sheet .sa-hint::placeholder { color: var(--text-3); }
-.sa-sheet .hintrow .sa-btn { height: 40px; padding: 0 16px; font-size: 15px; }
-.sa-sheet .sa-ta { min-height: 200px; padding: 4px 0; font-size: 17px; line-height: 25px; }
+.sa-sheet .chips { gap: 8px; flex-wrap: nowrap; overflow-x: auto; margin: 0 -20px; padding: 0 20px; scrollbar-width: none; -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
+.sa-sheet .chip { flex: none; height: 40px; padding: 0 16px; border: 0; border-radius: 999px; background: var(--bg-3); font-size: 15px; white-space: nowrap; }
+.sa-sheet .askline .sa-hint { height: 44px; border: 0; border-radius: 16px; background: var(--bg-3); padding: 0 48px 0 38px; font-size: 16px; }
+.sa-sheet .askline .ic { left: 13px; }
+.sa-sheet .askline .go { right: 6px; width: 32px; height: 32px; }
+.sa-sheet .sa-ainote { margin: 0; font-size: 13px; }
+.sa-sheet .tools .sa-improve { margin-left: auto; }
+.sa-sheet .tools .sa-improve > .sa-btn { height: 34px; border: 0; background: var(--bg-3); font-size: 14px; font-weight: 600; color: var(--text); }
+.sa-sheet .sa-menu.improve { min-width: 230px; border-radius: 18px; }
+.sa-sheet .edge-light .sa-writing { min-height: 120px; padding: 12px 14px; border-radius: 16px; background: var(--bg-3); }
+.sa-sheet .sb > .edge-light { border-radius: 16px; }
+.sa-sheet .sa-ta { flex: 1 0 200px; min-height: 200px; padding: 4px 0; font-size: 17px; line-height: 25px; }
 .sa-sheet .sa-writing { min-height: 200px; padding: 4px 0; font-size: 17px; }
 .sa-sheet .tools { flex: none; display: flex; align-items: center; gap: 2px; padding: 6px 12px 10px; border-top: 0.5px solid var(--line-2); color: var(--text-2); }
 .sa-sheet .tools span { width: 40px; height: 38px; display: grid; place-items: center; border-radius: 19px; }
