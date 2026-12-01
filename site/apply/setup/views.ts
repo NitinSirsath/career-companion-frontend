@@ -127,7 +127,7 @@ function resumeView(S: State, demo: boolean): View {
     ? `<p class="read-error" role="alert"><b>Your AI could not read ${esc(S.readError)}.</b> It looks like a photo or a scan. Drop a PDF with text, like one saved from Word or Google Docs.</p>`
     : '';
   const drop = `${bad}<label class="drop" id="drop" tabindex="0">
-        <b>Drop your resume here</b>`
+        <b>Drop your resume here</b>
         <span>or <u>choose a file</u> · PDF</span>
         <input type="file" id="file" accept="application/pdf,.pdf" class="vh">
       </label>
