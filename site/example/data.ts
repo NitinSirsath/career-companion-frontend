@@ -58,6 +58,12 @@ export interface Reply {
   text: string;
   writing: boolean;
   sending?: boolean;
+  /** What the AI is doing or did: writing the reply, or improving the visitor's own. */
+  kind?: 'write' | 'improve';
+  /** After the AI: the text before it, for Undo, until the visitor types again. */
+  before?: string;
+  /** The Improve menu is open. */
+  menu?: boolean;
 }
 
 export interface State {

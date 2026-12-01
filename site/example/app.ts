@@ -6,6 +6,20 @@ import { esc } from './pieces.ts';
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, noMotion ? Math.min(ms, 30) : ms));
 
+/** The example's "Improve": the visitor's own words, tidied the way the AI would (made up, no AI). */
+function tidy(text: string, from: string): string {
+  let out = text
+    .trim()
+    .split('\n')
+    .map((line) => line.charAt(0).toUpperCase() + line.slice(1))
+    .join('\n')
+    .replace(/\bi\b/g, 'I')
+    .replace(/\bu\b/g, 'you');
+  if (!/^(hi|hello|dear)\b/i.test(out)) out = `Hi ${from.split(' ')[0]},\n\n${out}`;
+  if (!/(regards|best|thanks|thank you|cheers),?\s*(\n\s*\S+)?\s*$/i.test(out)) out += '\n\nBest regards,\nAlex';
+  return out;
+}
+
 interface Options {
   view?: View;
 }
@@ -84,14 +98,18 @@ export class SampleApp {
     if (soon) return this.toast(soon.dataset.soon || 'Settings are in the real app, not in this example');
     const act = target.closest<HTMLButtonElement>('[data-act]');
     if (act && !act.disabled) this.act(act.dataset.act ?? '');
-    if (target.closest('[data-ai]')) void this.write();
+    if (target.closest('[data-ai]')) void this.write('write');
+    if (target.closest('[data-improve]')) void this.write('improve');
   }
 
   /** What each `data-act` button does. */
   private readonly actions: Record<string, () => void> = {
     sync: () => void this.sync(),
-    reply: () => this.startReply(false),
-    aireply: () => this.startReply(true),
+    reply: () => this.set({ reply: { text: '', writing: false } }),
+    improve: () => {
+      if (this.s.reply) this.set({ reply: { ...this.s.reply, menu: !this.s.reply.menu } });
+    },
+    undo: () => this.undo(),
     cancel: () => this.set({ reply: null }),
     send: () => void this.send(),
     back: () => this.set({ view: 'mails', mailId: null, reply: null, sheet: null }),
@@ -109,10 +127,11 @@ export class SampleApp {
     this.actions[a]?.();
   }
 
-  /** Opens the reply. "AI reply" puts the cursor in the hint. */
-  private startReply(ai: boolean): void {
-    this.set({ reply: { text: '', writing: false } });
-    if (ai) this.root.querySelector<HTMLElement>('.sa-hint')?.focus({ preventScroll: true });
+  /** Undo after the AI: the text from before it comes back. */
+  private undo(): void {
+    const r = this.s.reply;
+    if (!r || r.before === undefined) return;
+    this.set({ reply: { text: r.before, writing: false } });
   }
 
   private key(e: KeyboardEvent): void {
@@ -121,13 +140,26 @@ export class SampleApp {
     if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && t.matches('.sa-ta')) void this.send();
     if (e.key === 'Enter' && t.matches('.sa-hint')) {
       e.preventDefault();
-      void this.write();
+      void this.write('write');
     }
   }
 
+  /**
+   * Typing: once the reply has text the AI start goes and Improve comes (and back when it is emptied);
+   * a change after the AI ends its Undo. Those redraw the box, so the cursor is put back where it was.
+   */
   private input(t: HTMLElement): void {
-    if (!(t instanceof HTMLTextAreaElement) || !t.matches('.sa-ta') || !this.s.reply) return;
-    this.s.reply.text = t.value;
+    const r = this.s.reply;
+    if (!(t instanceof HTMLTextAreaElement) || !t.matches('.sa-ta') || !r) return;
+    const redraw = !r.text.trim() !== !t.value.trim() || r.kind !== undefined;
+    this.s.reply = { text: t.value, writing: false };
+    if (redraw) {
+      const at = t.selectionStart;
+      this.render();
+      const ta = this.root.querySelector<HTMLTextAreaElement>('.sa-ta');
+      ta?.focus({ preventScroll: true });
+      ta?.setSelectionRange(at, at);
+    }
     const b = this.root.querySelector<HTMLButtonElement>('[data-act="send"]');
     if (b) b.disabled = !t.value.trim();
   }
@@ -179,13 +211,17 @@ export class SampleApp {
     this.render();
   }
 
-  /** "Write with AI": a grey shimmer, then the draft types itself in. */
-  private async write(): Promise<void> {
+  /**
+   * "Write with AI" (a choice or the line under the empty reply) or "Improve" (on the visitor's own
+   * text): a grey shimmer with the soft white light, then the text types itself in, with Undo.
+   */
+  private async write(kind: 'write' | 'improve'): Promise<void> {
     const m = this.mail();
     const r = this.s.reply;
     if (!m || !r || r.writing) return;
     const run = this.run;
-    r.writing = true;
+    const before = r.text;
+    Object.assign(r, { writing: true, kind, menu: false, before: undefined });
     this.render();
     await wait(1500);
     if (run !== this.run || this.s.reply !== r) return;
@@ -193,7 +229,7 @@ export class SampleApp {
     r.text = '';
     this.render();
     const ta = this.root.querySelector<HTMLTextAreaElement>('.sa-ta');
-    const full = m.draft ?? `Hi ${m.from.split(' ')[0]},\n\nThank you for your mail. \n\nBest regards,\nAlex`;
+    const full = kind === 'improve' ? tidy(before, m.from) : (m.draft ?? `Hi ${m.from.split(' ')[0]},\n\nThank you for your mail. \n\nBest regards,\nAlex`);
     for (let n = 0; !noMotion && n <= full.length; n += 3) {
       if (run !== this.run || this.s.reply !== r || !ta?.isConnected) return;
       r.text = full.slice(0, n);
@@ -201,9 +237,8 @@ export class SampleApp {
       await new Promise((ok) => setTimeout(ok, 16));
     }
     r.text = full;
-    if (ta) ta.value = full;
-    const b = this.root.querySelector<HTMLButtonElement>('[data-act="send"]');
-    if (b) b.disabled = false;
+    r.before = before;
+    this.render();
   }
 
   /** "I did this" (Done on a phone), for a step the visitor finished somewhere else (a test link). */

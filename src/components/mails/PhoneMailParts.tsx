@@ -27,7 +27,6 @@ import { cn } from '../../lib/utils';
 import { getGmailConversationUrl } from '../../utils/gmail';
 import { BarCircle, BarField, PhoneBottomBar } from '../phone/BottomBar';
 import { PhoneTitle } from '../phone/PhoneTitle';
-import { AiIcon } from '../ui/ai-icon';
 import { Avatar } from '../ui/avatar';
 import { Ring } from '../ui/ring';
 import { MAIL_TYPE_ICON } from './mailTypeIcons';
@@ -171,45 +170,35 @@ function MailboxCircle({ threadId }: { threadId: string }) {
 }
 
 /**
- * The bottom bar of a mail page (owner, 18 Nov 2026, mock `PHONE-LINEAR-mock/` #2): ✦ AI reply in a
- * glass circle, the Reply field ("Draft to Priya: …" while text is kept), and Open in Gmail in a
- * glass circle. The tab bar's glass turns into the field as the page slides in.
+ * The bottom bar of a mail page (owner, 18 Nov 2026, mock `PHONE-LINEAR-mock/` #2): the Reply field
+ * ("Draft to Priya: …" while text is kept) and Open in Gmail in a glass circle. One way into the
+ * reply: its AI help is inside it (owner, 1 Dec 2026, `REPLY-MERGE-mock/`). The tab bar's glass
+ * turns into the field as the page slides in.
  */
 export function PhoneMailBottomBar({
   detail,
   onReply,
-  onAiReply,
 }: {
   detail: ConversationDetail;
   onReply: () => void;
-  onAiReply: () => void;
 }) {
   const threadId = detail.conversation.threadId;
   if (!threadId) return null;
-  return (
-    <BottomBar
-      threadId={threadId}
-      sender={detail.conversation.sender}
-      onReply={onReply}
-      onAiReply={onAiReply}
-    />
-  );
+  return <BottomBar threadId={threadId} sender={detail.conversation.sender} onReply={onReply} />;
 }
 
 function BottomBar({
   threadId,
   sender,
   onReply,
-  onAiReply,
 }: {
   threadId: string;
   sender: string | null;
   onReply: () => void;
-  onAiReply: () => void;
 }) {
   const kept = useKeptReply(threadId);
   const thread = useMailThread(threadId);
-  // Nobody reads mail sent to this address (owner, 26 Nov 2026): no AI reply and no Reply field.
+  // Nobody reads mail sent to this address (owner, 26 Nov 2026): no Reply field.
   // The bar only says so, with no glass behind the words, and Open in Gmail stays.
   if (thread.data?.canReply === false)
     return (
@@ -232,9 +221,6 @@ function BottomBar({
     );
   return (
     <PhoneBottomBar label="Mail actions">
-      <BarCircle label="AI reply" onClick={onAiReply}>
-        <AiIcon size={20} aria-hidden="true" />
-      </BarCircle>
       <BarField
         icon={<ReplyIcon aria-hidden="true" />}
         aria-label={kept ? 'Open draft' : 'Reply'}

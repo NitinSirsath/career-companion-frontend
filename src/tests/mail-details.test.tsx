@@ -734,11 +734,14 @@ describe('replying from the mail details page', () => {
     await waitFor(async () => expect(await replyBox()).toHaveFocus());
   });
 
-  it('opens the reply with the AI help ready from "AI" on the closed bar (laptop v2)', async () => {
+  it('has one way into the reply: the closed bar, with the AI help inside the box', async () => {
     show('/mails/thread-1');
-    fireEvent.click(await screen.findByRole('button', { name: 'Reply with AI' }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Reply to .*…/ }));
+    expect(screen.queryByRole('button', { name: 'Reply with AI' })).not.toBeInTheDocument();
     const form = within(await screen.findByRole('form', { name: 'Reply' }));
-    await waitFor(() => expect(form.getByPlaceholderText(/^Optional: what to say/)).toHaveFocus());
+    // The text has the focus; the AI start waits under it.
+    await waitFor(async () => expect(await replyBox(form)).toHaveFocus());
+    expect(await form.findByRole('group', { name: 'Start with AI' })).toBeInTheDocument();
   });
 
   it('closes the open box with × or Esc on a laptop, keeps the text and returns the focus', async () => {
@@ -832,13 +835,13 @@ describe('replying from the mail details page', () => {
       expect(form.getByText('To').nextElementSibling).toHaveTextContent('Priya Nair');
       expect(form.getByText('Cc').parentElement).toHaveTextContent('CcDaniel OkaforLena Fischer');
       // The two choices are all there is: no address can be typed. The other text field is the
-      // optional hint for "Write with AI".
+      // optional line for the AI, under the empty reply.
       await replyBox(form);
       expect(
         form.getAllByRole('textbox').map((box) => box.getAttribute('aria-label') ?? box.id),
       ).toHaveLength(2);
       expect(await replyBox(form)).toBeInTheDocument();
-      expect(form.getByLabelText('What the AI should say (optional)')).toBeInTheDocument();
+      expect(form.getByLabelText('Tell AI what to say (optional)')).toBeInTheDocument();
 
       await write(form, 'Tuesday works.');
       fireEvent.click(form.getByRole('button', { name: 'Send reply' }));

@@ -4,12 +4,15 @@ import { cameras, startFilm as runFilm, type Angle, type ShotAim } from '../runt
 
 /*
  * The Mobile hero's film (owner, 20 Nov 2026), after stockypro.com's paid-app hero (FilmHero,
- * film-camera.ts, the Leads film): the phone app behind the words, in four shots of 4 s with hard cuts,
- * a 16 s loop. One story, all in the app today:
+ * film-camera.ts, the Leads film): the phone app behind the words, in four shots with hard cuts, an 18 s
+ * loop. One story, all in the app today:
  *   1. 0–4 s   the alert lands on the lock screen: "Brightwave: Choose an interview time";
  *   2. 4–8 s   Mails: Priya Nair's mail pushes in on top with its next step;
- *   3. 8–12 s  the mail: Reply opens, a reply choice is picked and the AI's draft fills in;
- *   4. 12–16 s sent: the step turns Replied, then Done (the only green), the status moves to Interview;
+ *   3. 8–14 s  the mail: Reply opens empty with the AI's choices and "Tell AI what to say…"; a choice is
+ *              picked, the box locks with the soft white light while the AI writes, the draft comes in with
+ *              "Written by … Check it before you send." and Undo, and Send lights up (owner, 1 Dec 2026:
+ *              the reply as the app does it now, slow enough to read);
+ *   4. 14–18 s sent: the step turns Replied, then Done (the only green), the status moves to Interview;
  *              the camera rises and pulls back slowly and the story fades out, a calm finish before it loops.
  * Each shot has its own camera angle and its own motion (push in, pan, orbit, pull back), and its phone
  * sits among the app's other screens, so the frame is never empty. What lands in a shot moves in CSS
@@ -72,6 +75,11 @@ const ICON = {
 type Notice = { cls: string; icon: string; app: string; when: string; title: string; body: string };
 const notif = ({ cls, icon, app, when, title, body }: Notice) =>
   `<div class="l-n ${cls}"><span class="ic">${icon}</span><div class="tx"><p class="h"><b>${title}</b><span>${when}</span></p><p class="b">${body}</p><p class="a">${app}</p></div></div>`;
+/** A box with the app's warm edge light round it, as in the app while something needs you (30 Nov 2026). */
+const lit = (tone: 'warm' | 'work', inner: string, cls: string) =>
+  `<div class="edge-light ${cls}" data-tone="${tone}" data-lit=""><span aria-hidden="true" class="edge-light-halo"></span>${inner}<span aria-hidden="true" class="edge-light-ring"></span></div>`;
+const warm = (inner: string, cls: string) => lit('warm', inner, cls);
+
 const SHOT_ALERT = phone(
   '',
   `<span class="l-wall"></span>
@@ -118,14 +126,19 @@ const mailTop = (status: string) =>
 const SHOT_MAIL = phone(
   '9:58',
   `${mailTop(`<span class="pill">${ring('third')} Recruiter contact</span>`)}
-   <div class="d-step"><span class="o">Next step</span><b>Choose an interview time</b><span class="due">Due Mon, Nov 3 · <em>Needs action</em></span></div>
+   ${warm('<div class="d-step"><span class="o">Next step</span><b>Choose an interview time</b><span class="due">Due Mon, Nov 3 · <em>Needs action</em></span></div>', 'f-step')}
    <div class="mb-scrim"></div>
    <div class="r-sheet"><span class="grab"></span>
      <div class="r-head"><span class="x">${I('close', 20)}</span><b>Reply</b><span class="send">Send</span></div>
      <p class="r-to">To <b>Priya Nair</b></p>
-     <p class="r-ai">${I('ai', 16)} Reply with AI</p>
-     <div class="r-chips"><span class="chip pick">Take Tue, Nov 4, 11:00 AM</span><span class="chip">Ask for another time</span></div>
-     <div class="r-text"><p class="ty" style="--n:0">Hi Priya,</p><p class="ty" style="--n:1">Thank you for the invitation. Tuesday,</p><p class="ty" style="--n:2">November 4 at 11:00 AM works well for me.</p><p class="ty" style="--n:3">I look forward to meeting the team.</p><p class="ty" style="--n:4">Best regards, Alex</p></div>
+     <div class="r-body">
+       <div class="r-empty"><p class="r-ph">Write your reply</p>
+         <div class="r-chips"><span class="chip pick">Take Tue, Nov 4, 11:00 AM</span><span class="chip">Ask for another time</span><span class="chip">Say thanks</span></div>
+         <p class="r-ask">${I('ai', 18)}<span>Tell AI what to say…</span><span class="go">${I('arrowUp', 18)}</span></p></div>
+       ${lit('work', `<div class="r-wbox"><p><span class="m">NorthList free AI ·</span> <span class="shimmer">Writing your reply from the whole conversation</span></p><span class="stop">Stop</span></div>`, 'r-writing')}
+       <div class="r-done"><div class="r-text"><p class="ty" style="--n:0">Hi Priya,</p><p class="ty" style="--n:1">Thank you for the invitation. Tuesday, November 4 at 11:00 AM works well for me.</p><p class="ty" style="--n:2">I look forward to meeting the team.</p><p class="ty" style="--n:3">Best regards,<br>Alex</p></div>
+         <p class="r-note">Written by NorthList free AI from the whole conversation. Check it before you send. <b>Undo</b></p></div>
+     </div>
    </div>`,
 );
 
@@ -146,7 +159,7 @@ const BG_DASH = phone(
   `<div class="m-top">${glass('renew')}</div><h3 class="m-big">Dashboard</h3><p class="m-sync">Good morning, Alex · Monday, November 3</p>
    <p class="b-h">Needs you now</p>
    <div class="b-tile"><span>${I('mail', 16)} New job mails</span><b>2</b></div>
-   <div class="b-tile"><span>${I('todo', 16)} Needs action</span><b>3</b></div>
+   ${warm(`<div class="b-tile"><span>${I('todo', 16)} Needs action</span><b>3</b></div>`, 'f-tile')}
    <div class="b-tile dim"><span>${I('calendar', 16)} Interviews coming up</span><b>0</b></div>
    <p class="b-h">Your progress</p><div class="b-bars"><i style="--h:40%"></i><i style="--h:65%"></i><i style="--h:30%"></i><i style="--h:80%"></i><i style="--h:55%"></i><i style="--h:70%"></i></div>`,
 );
@@ -169,7 +182,7 @@ const BG_KESTREL = phone(
   '9:41',
   `<div class="m-top two">${glass('chevronLeft')}${glass('info')}</div><h3 class="d-title">Your take-home test</h3>
    <p class="d-meta">${I('building', 16)} Kestrel Labs ${I('briefcase', 16)} React Developer</p><p class="d-pills"><span class="pill">Assessment</span></p>
-   <div class="d-step"><span class="o">Next step</span><b>Finish the coding test</b><span class="due">Due Thu, Nov 6</span></div>
+   ${warm('<div class="d-step"><span class="o">Next step</span><b>Finish the coding test</b><span class="due">Due Thu, Nov 6</span></div>', 'f-step')}
    <p class="d-h">Activity</p><ul class="d-act"><li><i></i>Mail from Kestrel Hiring arrived <span>4:30</span></li><li><i></i>Found one ask: finish the coding test <span>4:31</span></li></ul>`,
 );
 
@@ -192,7 +205,7 @@ function board(id: string): string {
 const draw = (id: string) =>
   `<div class="mb-copy"><div class="mb-move"><div class="mb-lens"><div class="mb-tilt"><div class="mb-plane"><div class="mb-orb">${board(id)}</div></div></div></div></div></div><div class="mb-veil"></div>`;
 
-/** The Mobile hero's film: four shots of 4 s; reduced motion holds the end of the story (15 s). */
+/** The Mobile hero's film: four shots (the reply's is 6 s); reduced motion holds the end of the story (17 s). */
 export function startFilm(): void {
-  runFilm({ prefix: 'mb', shots: ['alert', 'inbox', 'mail', 'done'], cams: CAMS, draw, rest: 15_000 });
+  runFilm({ prefix: 'mb', shots: ['alert', 'inbox', 'mail', 'done'], cams: CAMS, draw, rest: 17_000, ms: { mail: 6000 } });
 }

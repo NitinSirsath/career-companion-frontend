@@ -8,16 +8,15 @@ import {
   useState,
   type FormEvent,
 } from 'react';
-import { createPortal, flushSync } from 'react-dom';
+import { createPortal } from 'react-dom';
 import { useSendMailReply } from '../../api/mailbox';
 import type { DraftDoc } from '../../contracts/conversation';
 import { keepReply, readKeptReply, useKeptReply } from '../../lib/keptReply';
 import { replyProblem, replySentNote, replyTextProblem } from '../../lib/mailReply';
 import { isEmptyDoc } from '../../lib/replyDoc';
+import { aiDraftNote, type DraftProblem } from '../../lib/replyDraft';
 import { cn } from '../../lib/utils';
 import { useIsPhone } from '../layout/useIsPhone';
-import { useKeyboardOpen } from '../layout/useKeyboardOpen';
-import { AiIcon } from '../ui/ai-icon';
 import { showToast } from '../ui/toast';
 import {
   CloseReply,
@@ -28,52 +27,44 @@ import {
   ReplyReceivers,
 } from './MailReplyParts';
 import { PhoneReplySlots } from './phoneReplySlots';
-import { ReplyAiHelp, WritingDraft, type ReplyAi } from './ReplyAiHelp';
+import { ProblemLine, WritingDraft, type ReplyAi } from './ReplyAiHelp';
 import type { ReplyEditorHandle } from './RichReplyField';
 import { useAiDraft } from './useAiDraft';
+import { useReplyAiParts } from './useReplyAi';
 
 // The editor is the largest part of the page's code: it loads when the reply box opens.
 const RichReplyField = lazy(() => import('./RichReplyField'));
 
 /**
- * The reply text with AI help above it, for a job mail. While the AI writes, the text is hidden
- * behind "Writing…", and kept. On a phone everything sits at the sheet's one edge, the text fills
- * the room, and `compact` shrinks the AI help to one row while the user types the reply.
+ * The reply text, and while the AI writes or improves it, "Writing…" in its place: the text is
+ * hidden and kept. On a phone everything sits at the sheet's one edge and the text fills the room.
  */
 function ReplyWriting({
   ai,
   draft,
+  problem,
   phone,
-  typing,
   children,
 }: {
   ai: ReplyAi | undefined;
   draft: ReturnType<typeof useAiDraft>;
+  problem: DraftProblem | null;
   phone: boolean;
-  typing: ReturnType<typeof useReplyTyping>;
   children: React.ReactNode;
 }) {
   return (
     <>
-      {phone && ai && <AiTool open={typing.aiOpen} onToggle={typing.toggleAi} />}
-      {ai && (!phone || typing.aiOpen) && (
+      {problem && (
         <div className={phone ? 'pt-3' : 'px-4 pt-3'}>
-          <ReplyAiHelp
-            ai={ai}
-            writing={draft.writing}
-            onWriting={draft.setWriting}
-            onDraft={draft.onDraft}
-            compact={typing.compact}
-            onOpen={typing.openAi}
-          />
+          <ProblemLine problem={problem} />
         </div>
       )}
       {draft.writing && (
         <div className={phone ? 'py-3' : 'px-4 py-3'}>
-          <WritingDraft model={ai?.model ?? null} onStop={draft.stop} />
+          <WritingDraft model={ai?.model ?? null} kind={draft.writing} onStop={draft.stop} />
         </div>
       )}
-      <div hidden={draft.writing} className={cn(phone && 'flex flex-1 flex-col')}>
+      <div hidden={!!draft.writing} className={cn(phone && 'flex flex-1 flex-col')}>
         {children}
       </div>
     </>
@@ -85,12 +76,40 @@ function closeOnEscape(event: React.KeyboardEvent, onClose?: () => void) {
   if (onClose && event.key === 'Escape' && !event.defaultPrevented) onClose();
 }
 
-/** The line under the reply text: what to know before sending it. */
-function replyNote(unconfirmed: boolean, writtenBy: string | null, hint: string) {
+/**
+ * The line under the reply text: what to know before sending it. After the AI wrote or improved
+ * the text, who did it, with Undo until the user changes the text (owner, 1 Dec 2026).
+ */
+function ReplyNoteText({
+  unconfirmed,
+  draft,
+  empty,
+  hint,
+}: {
+  unconfirmed: boolean;
+  draft: ReturnType<typeof useAiDraft>;
+  empty: boolean;
+  hint: string;
+}) {
   if (unconfirmed) return 'Your text is kept on this device until you send or discard it.';
-  return writtenBy
-    ? `Written by ${writtenBy} from the whole conversation. Check it before you send.`
-    : hint;
+  if (!draft.done || draft.writing || empty) return hint;
+  return (
+    <>
+      {aiDraftNote(draft.done.kind, draft.done.by)}
+      {draft.undo && (
+        <>
+          {' '}
+          <button
+            type="button"
+            onClick={draft.undo}
+            className="cursor-pointer font-semibold text-text-primary underline-offset-2 hover:underline"
+          >
+            Undo
+          </button>
+        </>
+      )}
+    </>
+  );
 }
 
 interface MailReplyFormProps {
@@ -124,11 +143,17 @@ function useReplyText(threadId: string) {
   const [start, setStart] = useState(kept0);
   const kept = useKeptReply(threadId);
   const [problem, setProblem] = useState<string | null>(null);
+  // The user's own changes, counted: a text the app puts in does not count (the AI's Undo).
+  const [edits, setEdits] = useState(0);
+  const quiet = useRef(false);
   // Nothing written yet: the phone's Send stays grey (owner, 15 Nov 2026).
   const [empty, setEmpty] = useState(() => !kept0 || isEmptyDoc(kept0));
   const set = (doc: DraftDoc | null) => {
-    if (editor.current) editor.current.setDoc(doc);
-    else {
+    if (editor.current) {
+      quiet.current = true;
+      editor.current.setDoc(doc);
+      quiet.current = false;
+    } else {
       setStart(doc);
       setEmpty(!doc || isEmptyDoc(doc));
     }
@@ -141,6 +166,7 @@ function useReplyText(threadId: string) {
       keepReply(threadId, doc);
       setProblem(null);
       setEmpty(isEmptyDoc(doc));
+      if (!quiet.current) setEdits((count) => count + 1);
     },
     [threadId],
   );
@@ -164,6 +190,7 @@ function useReplyText(threadId: string) {
     initial: start,
     showKept: !!kept0 && !!kept,
     empty,
+    edits,
     problem,
     onReady,
     onChange,
@@ -246,15 +273,14 @@ function ReplyText({
   phone,
   onSubmitKey,
   actions,
-  autofocus,
-  onFocusChange,
+  start,
 }: {
   text: ReturnType<typeof useReplyText>;
   phone: boolean;
   onSubmitKey: () => void;
   actions?: React.ReactNode;
-  autofocus: boolean;
-  onFocusChange: (focused: boolean) => void;
+  /** The AI start under the empty reply. */
+  start?: React.ReactNode;
 }) {
   const problemId = useId();
   return (
@@ -268,8 +294,6 @@ function ReplyText({
         invalid={!!text.problem}
         describedBy={text.problem ? problemId : undefined}
         actions={actions}
-        autofocus={autofocus}
-        onFocusChange={onFocusChange}
       >
         {text.problem && (
           <p id={problemId} className={cn('pb-1 text-sm text-danger-text', !phone && 'px-4')}>
@@ -277,26 +301,10 @@ function ReplyText({
           </p>
         )}
         {text.showKept && <KeptLine onDiscard={text.discard} phone={phone} />}
+        {start}
       </RichReplyField>
     </Suspense>
   );
-}
-
-/** Phones: while the user types the reply (its text has the focus and the keyboard is up), the AI
- * help is one row, so the text has room. A tap on that row opens the box at once, so the hint can
- * take the focus. */
-function useReplyTyping(phone: boolean, startAi: boolean) {
-  const [textFocus, setTextFocus] = useState(false);
-  // Phones: "AI reply" opens the AI help with the sheet; "✦ AI" in the tool bar opens and closes it.
-  const [aiOpen, setAiOpen] = useState(startAi);
-  const keyboard = useKeyboardOpen();
-  return {
-    aiOpen,
-    toggleAi: () => setAiOpen(!aiOpen),
-    compact: phone && textFocus && keyboard,
-    onFocusChange: setTextFocus,
-    openAi: () => flushSync(() => setTextFocus(false)),
-  };
 }
 
 /**
@@ -310,7 +318,7 @@ function ReplyNote({
   children,
 }: {
   phone: boolean;
-  note: string;
+  note: React.ReactNode;
   send: React.ReactNode;
   children: React.ReactNode;
 }) {
@@ -345,28 +353,18 @@ function PhoneSubject({ subject }: { subject?: string | null }) {
   );
 }
 
-/** "✦ AI" at the start of the phone's tool bar (mock #4): opens and closes the AI help. */
-function AiTool({ open, onToggle }: { open: boolean; onToggle: () => void }) {
+/** Phones: "Improve" at the end of the tool bar above the keyboard, once the reply has text. */
+function PhoneImprove({ children }: { children: React.ReactNode }) {
   const slot = useContext(PhoneReplySlots)?.ai;
-  if (!slot) return null;
-  return createPortal(
-    <button
-      type="button"
-      aria-pressed={open}
-      aria-label="Reply with AI"
-      // The reply keeps the focus, so the keyboard stays up.
-      onMouseDown={(event) => event.preventDefault()}
-      onClick={onToggle}
-      className={cn(
-        'flex h-[34px] shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3 text-[14px] font-semibold text-text-primary transition-colors duration-200',
-        open ? 'bg-[var(--glass-pill)] text-accent' : 'bg-[var(--glass-pill)]',
-      )}
-    >
-      <AiIcon size={15} aria-hidden="true" />
-      AI
-    </button>,
-    slot,
-  );
+  return slot ? createPortal(children, slot) : null;
+}
+
+/** The reply text, what the AI puts into it, and the AI help around it. */
+function useReplyWithAi(threadId: string, ai: ReplyAi | undefined, phone: boolean) {
+  const text = useReplyText(threadId);
+  const draft = useAiDraft(text);
+  const help = useReplyAiParts(ai, phone, text, draft);
+  return { text, draft, help };
 }
 
 /** What became of the last send, and who the reply reaches: at the sheet's edge on a phone. */
@@ -414,20 +412,16 @@ export function MailReplyForm({
 }: MailReplyFormProps) {
   const formId = useId();
   const phone = useIsPhone();
-  const typing = useReplyTyping(phone, !!ai?.start);
-  // Opened by "AI reply": the AI's hint box gets the focus, not the text (owner, 13 Nov 2026).
-  const [hintFirst] = useState(() => !!ai?.start && !ai.start.choice);
   const [all, setAll] = useState(true);
   const toAll = all && replyCc.length > 0;
-  const text = useReplyText(threadId);
-  const draft = useAiDraft(text);
+  const { text, draft, help } = useReplyWithAi(threadId, ai, phone);
   const reply = useReplySend({
     threadId,
     replyTo,
     replyCc,
     toAll,
     text,
-    writing: draft.writing,
+    writing: !!draft.writing,
     onSending,
   });
   const buttons = (inTopBar: boolean) => (
@@ -441,10 +435,13 @@ export function MailReplyForm({
       empty={text.empty}
     />
   );
-  const note = replyNote(reply.unconfirmed, draft.writtenBy, hint);
+  const note = (
+    <ReplyNoteText unconfirmed={reply.unconfirmed} draft={draft} empty={text.empty} hint={hint} />
+  );
   const desktopActions = (
     <>
       {children}
+      {help.improve}
       {buttons(false)}
     </>
   );
@@ -464,16 +461,16 @@ export function MailReplyForm({
           <ReplyReceivers replyTo={replyTo} others={replyCc} toAll={toAll} onToAll={setAll} />
           {phone && <PhoneSubject subject={subject} />}
         </ReplyHead>
-        <ReplyWriting ai={ai} draft={draft} phone={phone} typing={typing}>
+        <ReplyWriting ai={ai} draft={draft} problem={help.problem} phone={phone}>
           <ReplyText
             text={text}
             phone={phone}
             onSubmitKey={reply.submit}
             actions={phone ? undefined : desktopActions}
-            autofocus={!hintFirst}
-            onFocusChange={typing.onFocusChange}
+            start={help.start}
           />
         </ReplyWriting>
+        {phone && <PhoneImprove>{help.improve}</PhoneImprove>}
       </form>
       <ReplyNote phone={phone} note={note} send={phone && buttons(true)}>
         {children}

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryHistory, createRouter, RouterProvider } from '@tanstack/react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ApiError, api } from '../api/client';
@@ -142,8 +142,11 @@ describe('reply choices and "Write with AI" (owner, 24 Oct 2026)', () => {
     detail = { ...detail, replyChoices: ['Send my free times', 'Decline politely'] };
     answerDrafts(async () => draftAnswer);
     show('/mails/thread-1');
+    // One way in: the closed bar has no AI button of its own (owner, 1 Dec 2026).
+    expect(await screen.findByRole('button', { name: /^Reply to .*…/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Reply with AI' })).not.toBeInTheDocument();
     const form = await box();
-    const help = within(form.getByRole('group', { name: 'Reply with AI' }));
+    const help = within(await form.findByRole('group', { name: 'Start with AI' }));
     fireEvent.click(help.getByRole('button', { name: 'Send my free times' }));
     await waitFor(async () => expect((await replyBox(form)).innerHTML).toBe(DRAFT_HTML));
     expect(post).toHaveBeenCalledWith(
@@ -166,16 +169,15 @@ describe('reply choices and "Write with AI" (owner, 24 Oct 2026)', () => {
     answerDrafts(() => new Promise((resolve) => (finish = resolve)));
     show('/mails/thread-1');
     const form = await box();
-    const help = within(form.getByRole('group', { name: 'Reply with AI' }));
-    expect(help.getByText('Let the AI write it')).toBeInTheDocument();
-    fireEvent.change(help.getByLabelText('What the AI should say (optional)'), {
+    const help = within(await form.findByRole('group', { name: 'Start with AI' }));
+    fireEvent.change(help.getByLabelText('Tell AI what to say (optional)'), {
       target: { value: "I'm free Tue after 3" },
     });
     fireEvent.click(help.getByRole('button', { name: 'Write with AI' }));
     expect(await form.findByText('Writing your reply from the whole conversation')).toHaveClass(
       'ai-shimmer',
     );
-    expect(help.getByRole('button', { name: 'Write with AI' })).toBeDisabled();
+    expect(form.queryByRole('group', { name: 'Start with AI' })).toBeNull();
     expect(post).toHaveBeenCalledWith(
       DRAFT_PATH,
       { hint: "I'm free Tue after 3" },
@@ -186,22 +188,52 @@ describe('reply choices and "Write with AI" (owner, 24 Oct 2026)', () => {
     await waitFor(async () => expect((await replyBox(form)).innerHTML).toBe(DRAFT_HTML));
   });
 
-  it('can undo a draft that replaced what the user wrote', async () => {
+  it('shows the AI start only while the reply is empty, and Improve once it has text', async () => {
+    detail = { ...detail, replyChoices: ['Send my free times'] };
+    show('/mails/thread-1');
+    const form = await box();
+    expect(await form.findByRole('group', { name: 'Start with AI' })).toBeInTheDocument();
+    expect(form.queryByRole('button', { name: /Improve/ })).not.toBeInTheDocument();
+    await writeReply(form, 'hi priya free tue after 3');
+    await waitFor(() =>
+      expect(form.queryByRole('group', { name: 'Start with AI' })).not.toBeInTheDocument(),
+    );
+    expect(form.getByRole('button', { name: /Improve/ })).toBeInTheDocument();
+  });
+
+  it('improves what the user wrote, says so, and Undo puts the words back', async () => {
+    answerDrafts(async () => ({ ...draftAnswer, model: 'GPT-6 Luna' }));
+    show('/mails/thread-1');
+    const form = await box();
+    await writeReply(form, 'My own words.');
+    fireEvent.click(await form.findByRole('button', { name: /Improve/ }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: /Make it more formal/ }));
+    await waitFor(async () => expect((await replyBox(form)).innerHTML).toBe(DRAFT_HTML));
+    expect(post).toHaveBeenCalledWith(
+      DRAFT_PATH,
+      { improve: 'formal', text: 'My own words.' },
+      undefined,
+      100_000,
+    );
+    expect(
+      screen.getByText('Improved by GPT-6 Luna. Check it before you send.', { exact: false }),
+    ).toBeInTheDocument();
+    expect(showToast).not.toHaveBeenCalledWith('Draft written', expect.anything());
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(async () => expect(await replyWords(form)).toBe('My own words.'));
+    expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument();
+    expect(sent()).toHaveLength(0);
+  });
+
+  it('keeps no Undo once the user changes the AI text', async () => {
     detail = { ...detail, replyChoices: ['Send my free times'] };
     answerDrafts(async () => draftAnswer);
     show('/mails/thread-1');
     const form = await box();
-    await writeReply(form, 'My own words.');
-    fireEvent.click(form.getByRole('button', { name: 'Send my free times' }));
-    await waitFor(async () => expect((await replyBox(form)).innerHTML).toBe(DRAFT_HTML));
-    await waitFor(() =>
-      expect(showToast).toHaveBeenCalledWith('Draft written', { undo: expect.any(Function) }),
-    );
-    const [, options] = vi
-      .mocked(showToast)
-      .mock.calls.find(([title]) => title === 'Draft written')!;
-    act(() => options!.undo!());
-    await waitFor(async () => expect(await replyWords(form)).toBe('My own words.'));
+    fireEvent.click(await form.findByRole('button', { name: 'Send my free times' }));
+    expect(await screen.findByRole('button', { name: 'Undo' })).toBeInTheDocument();
+    await writeReply(form, 'Changed by me.');
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull());
   });
 
   it('drops a draft that comes after Stop, so the user can type instead', async () => {
@@ -252,5 +284,7 @@ describe('reply choices and "Write with AI" (owner, 24 Oct 2026)', () => {
     );
     expect(form.queryByRole('button', { name: 'Write with AI' })).not.toBeInTheDocument();
     expect(form.queryByRole('button', { name: 'Send my free times' })).not.toBeInTheDocument();
+    await writeReply(form, 'My own words.');
+    expect(form.queryByRole('button', { name: /Improve/ })).not.toBeInTheDocument();
   });
 });

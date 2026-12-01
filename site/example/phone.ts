@@ -2,13 +2,17 @@ import { appIcon as I, tabIcon } from '../parts/appIcons.ts';
 import { needing, shownMails, TYPE, type Mail, type State } from './data.ts';
 import { PROGRESS } from './laptop.ts';
 import {
-  aiHelp,
+  aiNote,
+  aiStart,
   asking,
   asksNothing,
   avatar,
   esc,
   fakeTag,
+  improveButton,
+  lit,
   mailCount,
+  needsYou,
   replyBody,
   sendButton,
   state,
@@ -32,13 +36,19 @@ export type Enter = '' | 'push' | 'pop' | 'sheet';
 const glassBtn = (attrs: string, ic: string, label: string) =>
   `<button type="button" class="sa-gbtn glass" ${attrs} aria-label="${label}">${I(ic, 24)}</button>`;
 
+/** Refresh; the soft white light runs round it while the sync runs, as in the app. */
+function syncButton(s: State): string {
+  const button = `<button type="button" data-act="sync" aria-label="Refresh" ${s.syncing ? 'disabled' : ''}>${I('renew', 22, s.syncing ? 'spin' : '')}</button>`;
+  return s.syncing ? lit('work', button, 'round') : button;
+}
+
 /** Refresh, search and filters in one glass capsule, as on the app's lists. */
 function capsule(s: State, mails: boolean): string {
   const filters = mails
     ? `data-menu="filters" aria-expanded="${s.menu === 'filters'}"`
     : 'data-soon="Filters are in the real app, not in this example"';
   return `<div class="sa-cap glass" role="group" aria-label="List tools">
-    <button type="button" data-act="sync" aria-label="Refresh" ${s.syncing ? 'disabled' : ''}>${I('renew', 22, s.syncing ? 'spin' : '')}</button>
+    ${syncButton(s)}
     <button type="button" data-soon="Search is in the real app, not in this example" aria-label="Search">${I('search', 22)}</button>
     <button type="button" ${filters} aria-label="Filters">${I('filter', 22)}</button>
   </div>`;
@@ -122,6 +132,12 @@ function tile({ go, icon, label, count, line }: Tile): string {
   return go ? `<button type="button" class="sa-tile" data-go="${go}">${inside}</button>` : `<div class="sa-tile">${inside}</div>`;
 }
 
+/** Needs action; the warm light runs round it while something waits, as in the app (30 Nov 2026). */
+function needsTile(open: number): string {
+  const needs = tile({ go: 'mails', icon: 'todo', label: 'Needs action', count: open, line: open ? 'Answer them, or mark them done' : 'Nothing is waiting on you' });
+  return open ? lit('warm', needs) : needs;
+}
+
 function dashPage(s: State): string {
   const fresh = s.mails.filter((m) => m.isNew);
   const today = fresh.filter((m) => /^\d|^Just now/.test(m.date)).length;
@@ -133,7 +149,7 @@ function dashPage(s: State): string {
     <div class="sa-dash">
       <section class="sa-dsec"><div class="sa-dsh"><h4>Needs you now</h4></div><div class="sa-tiles">
         ${tile({ go: 'mails', icon: 'mail', label: 'New job mails', count: fresh.length, line: newLine })}
-        ${tile({ go: 'mails', icon: 'todo', label: 'Needs action', count: open, line: open ? 'Answer them, or mark them done' : 'Nothing is waiting on you' })}
+        ${needsTile(open)}
         ${tile({ go: '', icon: 'calendar', label: 'Interviews coming up', count: 0, line: 'No interviews booked yet' })}
       </div></section>
       <section class="sa-dsec"><div class="sa-dsh"><h4>Your progress</h4><span class="sa-period">Last 30 days ${I('chevronDown', 16)}</span></div>${PROGRESS}</section>
@@ -151,8 +167,10 @@ function stepRowState(m: Mail): string {
 function stepCard(m: Mail): string {
   if (asksNothing(m))
     return '<div class="sa-stepc"><span class="c"><span class="o">Next step</span><span class="m none">Nothing needed from you</span></span></div>';
-  return `<button type="button" class="sa-stepc tap${m.state === 'DONE' ? ' done' : ''}" data-act="step" aria-label="Next step: ${esc(m.step)}">
+  const card = `<button type="button" class="sa-stepc tap${m.state === 'DONE' ? ' done' : ''}" data-act="step" aria-label="Next step: ${esc(m.step)}">
     <span class="c"><span class="o">Next step</span><span class="m">${esc(m.step)}</span><span class="row">${stepRowState(m)}</span></span>${I('chevronRight', 18, 'chev')}</button>`;
+  // The warm light runs round the step while it needs the visitor, as in the app (30 Nov 2026).
+  return needsYou(m) ? lit('warm', card) : card;
 }
 
 /** How the step closes, or why it closed, under the actions in its sheet. */
@@ -212,13 +230,13 @@ function mailPage(m: Mail): string {
     <div class="sa-pthread">${thread(m)}</div>`;
 }
 
-/** The floating action bar on a mail: Reply, Done or Reopen, AI reply, More. */
+/** The floating action bar on a mail: Reply, Done or Reopen, More. One way into the reply (owner, 1 Dec 2026). */
 function actionBar(m: Mail): string {
   const btn = (attrs: string, ic: string, label: string) => `<button type="button" ${attrs}>${I(ic, 24)}<span>${label}</span></button>`;
   let step = '';
   if (m.state === 'OPEN' && m.how === 'link' && !m.fake) step = btn('data-act="did"', 'checkCircle', 'Done');
   else if (m.state !== 'OPEN' && !asksNothing(m)) step = btn('data-act="reopen"', 'reopen', 'Reopen');
-  return `<nav class="sa-bar sa-actions glass" aria-label="Mail actions">${btn('data-act="reply"', 'reply', 'Reply')}${step}${btn('data-act="aireply"', 'ai', 'AI reply')}${btn('data-soon="More is in the real app, not in this example"', 'more', 'More')}</nav>`;
+  return `<nav class="sa-bar sa-actions glass" aria-label="Mail actions">${btn('data-act="reply"', 'reply', 'Reply')}${step}${btn('data-soon="More is in the real app, not in this example"', 'more', 'More')}</nav>`;
 }
 
 const TABS: [string, string, string][] = [
@@ -238,15 +256,18 @@ function tabBar(s: State): string {
   return `<nav class="sa-bar sa-tabbar glass" aria-label="Sample app pages"><span class="pill" style="transform:translateX(${on * 100}%)"></span>${tabs}</nav>`;
 }
 
-/** The reply sheet: × and Send at the top, To, the AI's help, the reply, the text tools at the bottom. */
+/**
+ * The reply sheet: × and Send at the top, To, the reply, then while it is empty the AI's start under it;
+ * the text tools at the bottom, with Improve at their end once there is text (owner, 1 Dec 2026).
+ */
 function replySheet(s: State, m: Mail, enter: Enter): string {
   const r = s.reply;
   if (!r) return '';
   return `<div class="sa-scrim"></div><div class="sa-sheet large${enter === 'sheet' ? ' in' : ''}" role="dialog" aria-label="Reply">
     <span class="grab"></span>
     <div class="sh"><button type="button" class="sa-sx" data-act="cancel" aria-label="Close">${I('close', 20)}</button><h4>Reply</h4>${sendButton(r, true)}</div>
-    <div class="sb"><div class="to">To <span>${esc(m.from)}</span></div>${aiHelp(m, true)}${replyBody(r)}</div>
-    <div class="tools">${TEXT_TOOLS}</div></div>`;
+    <div class="sb"><div class="to">To <span>${esc(m.from)}</span></div>${replyBody(r)}${aiStart(m, r, true)}${aiNote(r)}</div>
+    <div class="tools">${TEXT_TOOLS}${improveButton(r)}</div></div>`;
 }
 
 /** ⓘ on a mail: key dates and the application, in a short sheet. */
@@ -279,7 +300,7 @@ export function phone(s: State, m: Mail | null, enter: Enter = ''): string {
   const left = m ? glassBtn('data-act="back"', 'chevronLeft', 'Back') : '';
   let right = '';
   if (m) right = glassBtn('data-act="info"', 'info', 'About this job mail');
-  else if (s.view === 'dashboard') right = `<div class="sa-cap glass one"><button type="button" data-act="sync" aria-label="Refresh" ${s.syncing ? 'disabled' : ''}>${I('renew', 22, s.syncing ? 'spin' : '')}</button></div>`;
+  else if (s.view === 'dashboard') right = `<div class="sa-cap glass one">${syncButton(s)}</div>`;
   else right = capsule(s, s.view !== 'applications');
   const sheet = m ? replySheet(s, m, enter) || infoSheet(s, m, enter) || stepSheet(s, m, enter) : '';
   const enterCls = { push: ' in-push', pop: ' in-pop', sheet: '', '': '' }[enter];

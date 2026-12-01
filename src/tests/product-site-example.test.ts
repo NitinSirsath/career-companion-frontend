@@ -37,7 +37,7 @@ describe('the live example', () => {
     click(root, '[data-act="reply"]');
     expect(root.querySelector('.sa-sheet.large')?.getAttribute('aria-label')).toBe('Reply');
     click(root, '[data-ai="write"]');
-    expect(root.querySelector('.sa-writing')?.textContent).toContain('AI is writing your reply');
+    expect(root.querySelector('.sa-writing')?.textContent).toContain('Writing your reply');
     await vi.advanceTimersByTimeAsync(4000);
     const ta = root.querySelector<HTMLTextAreaElement>('.sa-ta')!;
     expect(ta.value).toContain('Tuesday, November 4 at 11:00 AM works well for me.');
@@ -55,6 +55,34 @@ describe('the live example', () => {
       'Your reply answered it',
     );
     expect(root.querySelector('.sa-sheet [data-act="reopen"]')).not.toBeNull();
+  });
+
+  it('has one Reply: the AI start under the empty reply, then Improve with Undo (owner, 1 Dec 2026)', async () => {
+    const { root } = start();
+    click(root, '[data-open="brightwave"]');
+    // The step needs the visitor: the warm light runs round it. No AI button in the bar.
+    expect(root.querySelector('.edge-light[data-tone="warm"] .sa-stepc')).not.toBeNull();
+    expect(root.querySelector('[data-act="aireply"]')).toBeNull();
+    click(root, '[data-act="reply"]');
+    expect(root.querySelector('[aria-label="Start with AI"]')).not.toBeNull();
+    expect(root.querySelector('[data-act="improve"]')).toBeNull();
+    const ta = root.querySelector<HTMLTextAreaElement>('.sa-ta')!;
+    ta.value = 'hi priya, tuesday works for me';
+    ta.dispatchEvent(new Event('input', { bubbles: true }));
+    expect(root.querySelector('[aria-label="Start with AI"]')).toBeNull();
+    click(root, '[data-act="improve"]');
+    click(root, '[data-improve="0"]');
+    expect(root.querySelector('.sa-writing')?.textContent).toContain('Improving your reply');
+    await vi.advanceTimersByTimeAsync(4000);
+    const improved = root.querySelector<HTMLTextAreaElement>('.sa-ta')!.value;
+    expect(improved).toBe('Hi priya, tuesday works for me\n\nBest regards,\nAlex');
+    expect(root.querySelector('.sa-ainote')?.textContent).toContain(
+      'Improved by NorthList free AI.',
+    );
+    click(root, '[data-act="undo"]');
+    expect(root.querySelector<HTMLTextAreaElement>('.sa-ta')!.value).toBe(
+      'hi priya, tuesday works for me',
+    );
   });
 
   it('puts a closed step back with Reopen, and Done closes a step done outside mail', () => {

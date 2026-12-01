@@ -1,5 +1,6 @@
 import { isApiError } from '../api/client';
 import { AIAccessUnavailableDetailsSchema } from '../contracts/ai';
+import type { ReplyImproveStyle } from '../contracts/conversation';
 
 /** Why the AI could not write a draft, in one line, and where to fix it when the user can. */
 export interface DraftProblem {
@@ -34,4 +35,19 @@ export function draftProblem(error: unknown): DraftProblem {
       link: 'Fix it on AI providers',
     };
   return { text: BUSY, link: null };
+}
+
+/** The three ways "Improve" rewrites the user's reply (owner, 1 Dec 2026), in menu order. */
+export const IMPROVE_CHOICES: readonly { how: ReplyImproveStyle; label: string; note?: string }[] =
+  [
+    { how: 'better', label: 'Improve writing', note: 'Same meaning, clear and polite' },
+    { how: 'shorter', label: 'Make it shorter' },
+    { how: 'formal', label: 'Make it more formal' },
+  ];
+
+/** The note under a reply the AI wrote or improved: who did it, and to check it. */
+export function aiDraftNote(kind: 'write' | 'improve', model: string): string {
+  return kind === 'improve'
+    ? `Improved by ${model}. Check it before you send.`
+    : `Written by ${model} from the whole conversation. Check it before you send.`;
 }

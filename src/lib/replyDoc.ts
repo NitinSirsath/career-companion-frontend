@@ -104,6 +104,44 @@ export const docWords = (doc: DraftDoc): string =>
     .replace(/\s+/g, ' ')
     .trim();
 
+/** Marks the words of one text node: spaces at its ends stay outside the marks. */
+function markedWords(text: string, marks: DraftMark[]): string {
+  const [, lead = '', core = '', tail = ''] = /^(\s*)([\s\S]*?)(\s*)$/.exec(text) ?? [];
+  if (!core) return text;
+  let words = core;
+  if (marks.some((mark) => mark.type === 'bold')) words = `**${words}**`;
+  if (marks.some((mark) => mark.type === 'italic')) words = `_${words}_`;
+  const href = marks.find((mark) => mark.type === 'link')?.attrs?.href;
+  if (href) words = `[${words}](${href})`;
+  return `${lead}${words}${tail}`;
+}
+
+const paragraphMarkdown = (paragraph: DraftParagraph): string =>
+  (paragraph.content ?? [])
+    .map((node) => (node.type === 'text' ? markedWords(node.text, node.marks ?? []) : '\n'))
+    .join('');
+
+/**
+ * The reply in the small Markdown set an AI draft comes in (bold, italic, links, lists), for
+ * "Improve" (owner, 1 Dec 2026): the AI gets the user's own formatting and keeps it.
+ */
+export function docToMarkdown(doc: DraftDoc): string {
+  return doc.content
+    .map((block) => {
+      if (block.type === 'paragraph') return paragraphMarkdown(block);
+      const start = block.type === 'orderedList' ? (block.attrs?.start ?? 1) : 1;
+      return block.content
+        .map((item, index) => {
+          const mark = block.type === 'bulletList' ? '- ' : `${start + index}. `;
+          return mark + item.content.map(paragraphMarkdown).join(' ');
+        })
+        .join('\n');
+    })
+    .join('\n\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
 /** True when the reply holds no words at all. */
 export const isEmptyDoc = (doc: DraftDoc): boolean =>
   !doc.content

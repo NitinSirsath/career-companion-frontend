@@ -2,7 +2,7 @@ import { noMotion } from './motion.ts';
 
 /*
  * A film behind a hero's words (owner, 20 Nov 2026, after stockypro.com's paid-app heroes): the app's screens on a
- * board, seen through a camera per shot, a few shots of 4 s with hard cuts, looping. Home (laptop) and Mobile
+ * board, seen through a camera per shot, a few shots of 4 s (or the film's own length for a shot) with hard cuts, looping. Home (laptop) and Mobile
  * (phone) bring their own screens, cameras and moves; this draws and runs them.
  *
  * Each shot has its own camera (`Cam`): a lean, a side tilt and a turn with perspective, a point of the picture
@@ -56,7 +56,22 @@ export interface Film {
   draw: (shot: string) => string;
   /** The moment (ms) held still for reduced motion: usually the end of the story. */
   rest: number;
+  /** A shot that needs longer than 4 s, in ms (owner, 1 Dec 2026: the AI reply needs time to read). */
+  ms?: Partial<Record<string, number>>;
 }
+
+/** When each shot starts, and the film's end, in ms. */
+function timeline(film: Film): { starts: number[]; end: number } {
+  const starts: number[] = [];
+  let at = 0;
+  for (const id of film.shots) {
+    starts.push(at);
+    at += film.ms?.[id] ?? SHOT_MS;
+  }
+  return { starts, end: at };
+}
+/** The shot on at that moment. */
+const shotAt = (starts: number[], ms: number) => Math.max(0, starts.filter((s) => s <= ms).length - 1);
 
 const FRAME_W = 1440;
 const FRAME_H = 820;
@@ -186,7 +201,7 @@ function buildStage(film: Film, stage: HTMLElement) {
     if (!el.childElementCount) el.innerHTML = film.draw(el.dataset.shot ?? '');
   };
   const show = (ms: number) => {
-    const on = Math.min(shots.length - 1, Math.floor(ms / SHOT_MS));
+    const on = shotAt(timeline(film).starts, ms);
     fill(scenes[on]);
     scenes.forEach((s, i) => {
       const was = s.hasAttribute('data-on');
@@ -222,9 +237,10 @@ function idle(fn: () => void, timeout: number): void {
 }
 
 /** One moment, every animation in the film paused there (review with `?t=`, or the rest pose). */
-function hold(stage: HTMLElement, show: (ms: number) => void, ms: number, end: number): void {
+function hold(stage: HTMLElement, show: (ms: number) => void, ms: number, film: Film): void {
   show(ms);
-  const since = ms - Math.floor(Math.min(ms, end - 1) / SHOT_MS) * SHOT_MS;
+  const { starts, end } = timeline(film);
+  const since = ms - starts[shotAt(starts, Math.min(ms, end - 1))];
   requestAnimationFrame(() =>
     requestAnimationFrame(() => {
       for (const a of stage.getAnimations({ subtree: true })) {
@@ -242,7 +258,7 @@ function runClock(
   show: (ms: number) => void,
   film: Film,
 ): void {
-  const end = film.shots.length * SHOT_MS;
+  const { starts, end } = timeline(film);
   const scenes = [...stage.children];
   let held = 0;
   let startedAt = 0;
@@ -253,8 +269,7 @@ function runClock(
   const go = (from: number) => {
     startedAt = performance.now() - from;
     show(from);
-    timers = film.shots
-      .map((_, i) => i * SHOT_MS)
+    timers = starts
       .filter((m) => m > from)
       .map((m) => window.setTimeout(() => show(m), m - from));
     timers.push(
@@ -328,5 +343,5 @@ export function startFilm(film: Film): void {
   if (still === null) return runClock(hero, stage, show, film);
   hero.dataset.ready = '';
   hero.dataset.still = '';
-  hold(stage, show, still, film.shots.length * SHOT_MS);
+  hold(stage, show, still, film);
 }
