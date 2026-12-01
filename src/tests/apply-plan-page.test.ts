@@ -120,7 +120,6 @@ describe('where the page starts', () => {
   });
 });
 
-
 describe('picks kept for one start only', () => {
   const now = Date.UTC(2026, 11, 1, 17, 30);
   const kept = (minutesAgo: number, extra: object = {}) =>
