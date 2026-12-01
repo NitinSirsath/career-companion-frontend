@@ -13,6 +13,7 @@ import {
   currentAmount,
   esc,
   expectedAmount,
+  finishAnswers,
   fmtDate,
   grouped,
   num,
@@ -121,7 +122,11 @@ export function expectedHTML(S: State): string {
 function resumeView(S: State, demo: boolean): View {
   const R = S.resume;
   const checks = ['Name and contact', 'Work history', 'Skills and years', 'Education'];
-  const drop = `<label class="drop" id="drop" tabindex="0">
+  // The AI could not read the last file: say why, and ask for another
+  const bad = S.readError
+    ? `<p class="read-error" role="alert"><b>Your AI could not read ${esc(S.readError)}.</b> It looks like a photo or a scan. Drop a PDF with text, like one saved from Word or Google Docs.</p>`
+    : '';
+  const drop = `${bad}<label class="drop" id="drop" tabindex="0">
         <b>Drop your resume here</b>
         <span>or <u>choose a file</u> · PDF</span>
         <input type="file" id="file" accept="application/pdf,.pdf" class="vh">
@@ -176,6 +181,27 @@ function educationRows(S: State, R: Resume): string {
 const linkRow = (id: string, label: string, value: string) =>
   `<li><label class="k" for="${id}">${label}</label><input class="field v" type="text" id="${id}" value="${esc(value)}" placeholder="None" autocomplete="off" autocapitalize="none" spellcheck="false"></li>`;
 
+/** Name and contact, fixed on the page instead of in the chat. */
+const contactInput = (key: keyof Resume, label: string, value: unknown, attrs = '') =>
+  `<label class="ct"><span>${label}</span><input class="field" type="text" data-contact="${key}" value="${esc(value ?? '')}" ${attrs}></label>`;
+function contactRows(S: State, R: Resume): string {
+  const edit = `<button type="button" class="link" id="edit-contact">${S.editContact ? 'Done' : 'Edit'}</button>`;
+  if (!S.editContact)
+    return `<div><span class="k">Name</span><span class="v"><b>${esc(R.firstName)} ${esc(R.lastName)}</b></span></div>`;
+  return `<div class="ct-edit"><span class="k">Name and contact</span><span class="v ct-grid">
+      ${contactInput('firstName', 'First name', R.firstName, 'autocomplete="given-name"')}
+      ${contactInput('lastName', 'Last name', R.lastName, 'autocomplete="family-name"')}
+      ${contactInput('email', 'Email', R.email, 'type="email" autocomplete="email" spellcheck="false"').replace('type="text" ', '')}
+      ${contactInput('phoneCountryCode', 'Code', R.phoneCountryCode, 'inputmode="tel" autocomplete="tel-country-code"')}
+      ${contactInput('phoneNumber', 'Phone', R.phoneNumber, 'type="tel" autocomplete="tel-national"').replace('type="text" ', '')}
+      ${contactInput('city', 'City', R.city, 'autocomplete="address-level2"')}
+    </span>${edit}</div>`;
+}
+const contactLine = (S: State, R: Resume) =>
+  S.editContact
+    ? ''
+    : `<div><span class="k">Contact</span><span class="v">${esc(R.email)}<small>${esc(R.phoneCountryCode)} ${esc(R.phoneNumber)} · ${esc(R.city)}, ${esc(R.country)}</small></span><button type="button" class="link" id="edit-contact">Edit</button></div>`;
+
 function aboutView(S: State): View {
   const R = S.resume ?? { firstName: '' };
   return {
@@ -184,13 +210,12 @@ function aboutView(S: State): View {
     cta: S.editJobs ? 'Save and continue' : "Yes, that's me",
     blocked: badDates(S.jobs),
     body: `<dl class="rows">
-        <div><span class="k">Name</span><span class="v"><b>${esc(R.firstName)} ${esc(R.lastName)}</b></span></div>
+        ${contactRows(S, R)}
         ${S.jobs.map((j, i) => jobRow(S, j, i)).join('')}
         <div><span class="k">Experience</span><span class="v" id="total-years">${totalYears(S.jobs)}</span><button type="button" class="link" id="edit-jobs">${S.editJobs ? 'Done' : 'Fix dates'}</button></div>
         ${educationRows(S, R)}
-        <div><span class="k">Contact</span><span class="v">${esc(R.email)}<small>${esc(R.phoneCountryCode)} ${esc(R.phoneNumber)} · ${esc(R.city)}, ${esc(R.country)}</small></span></div>
+        ${contactLine(S, R)}
       </dl>
-      <p class="note">Name, email or phone wrong? Tell your AI in the chat.</p>
       ${q('Your links', `<ul class="rows">${linkRow('linkedin', 'LinkedIn', S.linkedin)}${linkRow('github', 'GitHub', S.github)}${linkRow('portfolio', 'Portfolio', S.portfolio)}</ul>`, 'from your resume')}`,
   };
 }
@@ -300,7 +325,46 @@ function jobsView(S: State): View {
     sub: 'Suggested from your resume. Pick one or more.',
     blocked: !S.titles.length,
     body: `${q('Job titles', `${opts(titles.map((t) => opt({ type: 'checkbox', name: 'title', value: t, on: S.titles.includes(t) })).join(''))}${addBox('title', 'Add a job title')}`, 'one or more')}
-      ${q('Companies to skip', `${current}${others}${addBox('skip', 'Another company to skip')}`, 'optional')}`,
+      ${q('Companies to skip', `${current}${others}${addBox('skip', 'Another company to skip')}`, 'optional')}
+      ${careerQ(S)}`,
+  };
+}
+
+/** Company career pages, asked here instead of in the chat (they turn on "Your career pages" in the plan). */
+function careerQ(S: State): string {
+  const list = S.careerPages.length ? opts(S.careerPages.map((u) => opt({ type: 'checkbox', name: 'careerPage', value: u, on: true })).join('')) : '';
+  return q('Company career pages', `${list}${addBox('career', 'Paste a careers page, like acme.com/careers')}<p class="hint">Your AI checks them for new jobs at every run.</p>`, 'optional');
+}
+
+/* ── Only what is missing, after an update or a setup that left a gap ── */
+function finishView(S: State): View {
+  const value = (i: number) => S.finishValues[i] ?? '';
+  // Questions with answers to pick come first; typed answers share one list, so the lines sit together
+  const picks = S.finish
+    .map((m, i) => (m.choices?.length ? q(m.ask ?? m.label, opts(m.choices.map((c) => opt({ type: 'radio', name: `f-${i}`, value: c, on: value(i) === c })).join(''))) : ''))
+    .join('');
+  const typed = S.finish
+    .map((m, i) => (m.choices?.length ? '' : `<li><label class="k" for="f-${i}">${esc(m.ask ?? m.label)}</label><input class="field v" type="text" id="f-${i}" data-finish="${i}" value="${esc(value(i))}" placeholder="Optional" autocomplete="off"></li>`))
+    .join('');
+  const n = S.finish.length;
+  const name = S.resume?.firstName ? `${S.resume.firstName}, ` : '';
+  return {
+    title: S.finishReason === 'update' ? `${name}${n === 1 ? 'one new question' : `${n} new questions`}` : `${name}a few things to finish`,
+    sub:
+      S.finishReason === 'update'
+        ? 'NorthList Apply got better and asks these now. Answer once, and your AI fills them in on every form.'
+        : 'Setup missed these. Answer them once, and your AI never stops a form for them.',
+    cta: 'Save',
+    body: `${picks}${typed ? q('A few details', `<ul class="rows">${typed}</ul>`, 'optional') : ''}`,
+  };
+}
+function finishDoneView(S: State): View {
+  return {
+    title: 'Saved.',
+    sub: 'Go back to your AI chat. It is saving these now, so there is nothing to type.',
+    done: true,
+    body: `<p class="status"><i></i>Your AI is saving your answers…</p>
+      <div class="for-ai"><p>For your AI · Nothing after a minute? Type <b>done</b> in the chat.</p><pre id="northlist-answers">${esc(finishAnswers(S))}</pre></div>`,
   };
 }
 
@@ -338,6 +402,7 @@ function doneView(S: State): View {
 
 /** The screen for the current step. */
 export function view(S: State, demo: boolean): View {
+  if (S.finish.length) return S.step >= DONE ? finishDoneView(S) : finishView(S);
   const views = [() => resumeView(S, demo), () => aboutView(S), () => skillsView(S), () => payView(S), () => whereView(S), () => permissionView(S), () => detailsView(S), () => jobsView(S), northListView, () => doneView(S)];
   return views[Math.min(S.step, DONE)]();
 }

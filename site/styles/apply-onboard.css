@@ -235,3 +235,15 @@ select.field option { color: #18181b; background: #fff; }
 }
 @media (max-width: 760px) { .nl { grid-template-columns: 1fr; padding: 20px 16px 0; } .nl-phone { display: none; } .nl-tabs button:nth-child(n+4) { display: none; } }
 @media (max-width: 520px) { main { padding-top: 36px; } h1 { font-size: 24px; } .rows .k { width: 104px; } .top-note { font-size: 12px; } }
+
+/* Page first, chat second (owner, 1 Dec 2026): unreadable resume, name and contact, career pages */
+.read-error { font-size: 14px; color: var(--text); margin: 0 0 16px; padding-left: 12px; box-shadow: inset 2px 0 0 var(--danger); }
+.read-error b { display: block; font-weight: 600; }
+.hint { font-size: 13px; color: var(--muted); margin: 8px 0 0; }
+.rows > .ct-edit { align-items: flex-start; }
+.ct-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 16px; }
+.ct { display: grid; font-size: 12px; color: var(--muted); }
+.ct .field { font-size: 14px; color: var(--text); padding: 4px 0 6px; border-bottom: 1px solid var(--soft-2); }
+.ct .field:focus { border-bottom-color: var(--text); }
+@media (max-width: 520px) { .ct-grid { grid-template-columns: 1fr; } }
+dl.rows + .q { margin-top: 32px; }

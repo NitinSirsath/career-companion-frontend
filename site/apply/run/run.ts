@@ -5,10 +5,10 @@
  * the facts arrive after "#", the answers stay in this browser, and the AI reads them back from the page
  * text once the title starts with "Done". Dark by default, with a light/dark switch.
  */
-import { esc } from '../setup/data.ts';
+import { esc, keptFresh } from '../setup/data.ts';
 import { icon } from '../setup/views.ts';
 import { fitScene, rings } from '../setup/stage.ts';
-import { SAMPLE, answersBlock, jobsOf, newAnswer, readRun, storageKey, type Answer, type Run } from './data.ts';
+import { SAMPLE, STORAGE_PREFIX, answersBlock, jobsOf, newAnswer, readRun, storageKey, type Answer, type Run } from './data.ts';
 import { appliedRows, dayName, northlistCard, questions, report, scene } from './views.ts';
 
 const $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector<T>(s);
@@ -19,6 +19,7 @@ const page = $<HTMLFormElement>('#page') as HTMLFormElement;
 let run: Run | null = null;
 let answers: Record<string, Answer> = {};
 let done = false;
+let later = false; // Not now: the questions wait for the next start
 
 const answered = () => (run ? run.waiting.filter((w) => answers[w.id].value.trim() !== '').length : 0);
 const saveLabel = () => {
@@ -28,11 +29,27 @@ const saveLabel = () => {
 };
 
 /* ── Kept in this browser, so a closed page keeps its answers ── */
+type Kept = { answers?: Record<string, Answer>; done?: boolean; at?: unknown } | null;
+const readKept = (key: string): Kept => {
+  try {
+    return JSON.parse(localStorage.getItem(key) ?? 'null') as Kept;
+  } catch {
+    return null;
+  }
+};
 function load(r: Run) {
   answers = Object.fromEntries(r.waiting.map((w) => [w.id, newAnswer(w)]));
   done = false;
+  later = false;
   try {
-    const kept = JSON.parse(localStorage.getItem(storageKey(r)) ?? 'null') as { answers?: Record<string, Answer>; done?: boolean } | null;
+    // An old or finished page never comes back: clear what an earlier run left.
+    const now = Date.now();
+    for (const key of Object.keys(localStorage)) {
+      if (!key.startsWith(STORAGE_PREFIX)) continue;
+      const old = readKept(key);
+      if (!keptFresh(old?.at, old?.done === true, now)) localStorage.removeItem(key);
+    }
+    const kept = readKept(storageKey(r));
     for (const [id, a] of Object.entries(kept?.answers ?? {})) if (answers[id]) answers[id] = { value: String(a.value ?? ''), every: a.every !== false };
     done = kept?.done === true;
   } catch {
@@ -42,7 +59,7 @@ function load(r: Run) {
 function keep() {
   if (!run?.waiting.length) return;
   try {
-    localStorage.setItem(storageKey(run), JSON.stringify({ answers, done }));
+    localStorage.setItem(storageKey(run), JSON.stringify({ answers, done, at: Date.now() }));
   } catch {
     /* not kept */
   }
@@ -52,6 +69,7 @@ function keep() {
 function heading(r: Run): [string, string] {
   const jobs = jobsOf(r.waiting).length;
   const name = r.firstName ? `${r.firstName}, ` : '';
+  if (done && later) return ['Okay, later.', 'Your AI asks again at your next start, before the plan. Nothing to type.'];
   if (done) return ['Saved. Your AI is on it.', 'Go back to your AI chat. It saves your answers and applies to those jobs again.'];
   if (r.mode === 'questions')
     return [`${jobs} ${jobs === 1 ? 'job' : 'jobs'} from your last run ${jobs === 1 ? 'needs' : 'need'} an answer`, 'Answer them, and your AI applies to those jobs before today’s plan.'];
@@ -60,6 +78,9 @@ function heading(r: Run): [string, string] {
 }
 
 function doneBlock(r: Run): string {
+  // "Not now" leaves the questions for the next start, read back like the user's `later`
+  if (later)
+    return `<section class="section"><div class="for-ai"><p>For your AI · Nothing after a minute? Type <b>later</b> in the chat.</p><pre id="northlist-answers">BEGIN NORTHLIST ANSWERS\n\n## Later\n\nEND NORTHLIST ANSWERS</pre></div></section>`;
   return `<section class="section"><p class="saved-note"><span class="dot live"></span><span class="shimmer">Your AI is saving your answers…</span></p>
     <div class="for-ai"><p>For your AI · Nothing after a minute? Type <b>done</b> in the chat.</p><pre id="northlist-answers">${esc(answersBlock(r.waiting, answers))}</pre></div></section>`;
 }
@@ -77,7 +98,7 @@ function render() {
   const qs = open ? questions(r, answers, answered()) : '';
   const rest = r.mode === 'questions' ? '' : report(r) + northlistCard(r);
   const foot = open
-    ? `<div class="footer"><span class="kbd">Skip any you are not sure about</span><div class="right"><button type="submit" class="btn btn-primary" id="save"${answered() ? '' : ' disabled'}>${saveLabel()}</button></div></div>`
+    ? `<div class="footer"><span class="kbd">Skip any you are not sure about</span><div class="right"><button type="button" class="btn btn-plain" id="not-now">Not now</button><button type="submit" class="btn btn-primary" id="save"${answered() ? '' : ' disabled'}>${saveLabel()}</button></div></div>`
     : '';
   page.innerHTML = `<div class="run-main stagger"><h1>${esc(title)}</h1><p class="sub">${esc(sub)}</p>${done ? doneBlock(r) : ''}${qs}${rest}</div>${foot}`;
   document.title = done ? 'Done · Today’s run · NorthList Apply' : 'Today’s run · NorthList Apply';
@@ -130,6 +151,13 @@ function wire() {
     const b = (e.target as HTMLElement).closest<HTMLElement>('button');
     if (!b || !run) return;
     if (b.dataset.n && b.dataset.q) step(b.dataset.q, Number(b.dataset.n), b);
+    if (b.id === 'not-now') {
+      later = true;
+      done = true;
+      keep();
+      render();
+      scrollTo(0, 0);
+    }
     if (b.id === 'show-all') {
       const list = $('#applied-list');
       if (list) list.innerHTML = appliedRows(run, true);

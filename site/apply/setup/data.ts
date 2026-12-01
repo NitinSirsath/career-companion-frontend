@@ -123,6 +123,41 @@ export interface State {
   marks: string;
   convicted: string;
   compete: string;
+  /** Page first, chat second (owner, 1 Dec 2026): name and contact fixed here, career pages asked here */
+  editContact: boolean;
+  careerPages: string[];
+  /** Only the questions that are missing (after an update, or a setup that left a gap), and their answers */
+  finish: Missing[];
+  finishValues: Record<string, string>;
+  finishReason: string;
+  /** The file the AI could not read, so the page asks for another */
+  readError: string;
+}
+
+/** A profile line the AI asks on the page: its label in profile.md, the question, and the answers to pick from. */
+export interface Missing {
+  label: string;
+  ask?: string;
+  choices?: string[];
+}
+/** What the AI writes after "#" besides the resume facts. */
+export interface PageFacts extends Resume {
+  missing?: unknown;
+  reason?: string;
+  error?: string;
+}
+
+/** The missing questions in the link, cleaned: a label is needed, choices are text. */
+export function readMissing(v: unknown): Missing[] {
+  if (!Array.isArray(v)) return [];
+  return v
+    .filter((m): m is Record<string, unknown> => Boolean(m) && typeof m === 'object' && typeof (m as Missing).label === 'string')
+    .map((m) => ({
+      label: String(m.label).replace(/[*:]/g, '').trim(),
+      ask: typeof m.ask === 'string' && m.ask.trim() ? m.ask.trim() : undefined,
+      choices: Array.isArray(m.choices) ? m.choices.map(String).filter(Boolean) : undefined,
+    }))
+    .filter((m) => m.label);
 }
 
 export const newState = (): State => ({
@@ -164,6 +199,12 @@ export const newState = (): State => ({
   marks: '',
   convicted: '',
   compete: '',
+  editContact: false,
+  careerPages: [],
+  finish: [],
+  finishValues: {},
+  finishReason: '',
+  readError: '',
 });
 
 /** 9 short screens, then Done. "Details" holds the facts company sites require (birth date, gender and so on). */
@@ -196,6 +237,19 @@ export const num = (s: unknown) => Number(String(s ?? '').replace(/[^\d.]/g, '')
 export const esc = (s: unknown) =>
   String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c] ?? c);
 export const yrs = (v: number) => `${YEARS[v]} yr${v === 1 ? '' : 's'}`;
+
+/**
+ * How long a NorthList Apply page keeps its answers in this browser (owner, 1 Dec 2026). A page saved as
+ * Done is kept only while the AI reads it, so a later setup or run never reopens an old Done; answers not
+ * finished yet wait a day, so the user can come back to them.
+ */
+export const KEEP_DONE_MINUTES = 30;
+export const KEEP_OPEN_HOURS = 24;
+export function keptFresh(at: unknown, done: boolean, now: number): boolean {
+  if (typeof at !== 'number') return false;
+  const age = now - at;
+  return age >= 0 && age <= (done ? KEEP_DONE_MINUTES * 60_000 : KEEP_OPEN_HOURS * 3_600_000);
+}
 
 /** The facts after "#" in the link, or null. */
 export function readFacts(hash: string): Resume | null {
@@ -396,6 +450,27 @@ function detailLines(S: State): string[] {
   ];
 }
 
+/** Name and contact as the user checked or fixed them on the page. */
+function contactLines(S: State): string[] {
+  const R = S.resume;
+  if (!R) return [];
+  return [
+    `- **First Name:** ${R.firstName ?? ''}`,
+    `- **Last Name:** ${R.lastName ?? ''}`,
+    `- **Email:** ${R.email ?? ''}`,
+    `- **Phone Country Code:** ${R.phoneCountryCode ?? ''}`,
+    `- **Phone Number:** ${R.phoneNumber ?? ''}`,
+    `- **Location (City, Country):** ${[R.city, R.country].filter(Boolean).join(', ')}`,
+  ];
+}
+const careerLine = (S: State) => `- **Company Career Page URLs:** ${S.careerPages.join(', ') || 'None'}`;
+
+/** Only the questions that were missing, one profile.md line each; an unanswered one is `None`. */
+export function finishAnswers(S: State): string {
+  const lines = S.finish.map((m, i) => `- **${m.label}:** ${(S.finishValues[i] ?? '').trim() || 'None'}`);
+  return ['BEGIN NORTHLIST ANSWERS', '', '## profile.md', ...lines, '', 'END NORTHLIST ANSWERS'].join('\n');
+}
+
 function profileLines(S: State): string[] {
   const cur = currentAmount(S);
   const exp = expectedAmount(S);
@@ -416,6 +491,8 @@ function profileLines(S: State): string[] {
     `- **Work Modes Accepted:** ${S.modes.join(' / ')}`,
     `- **Willing to Relocate:** ${S.relocate ? 'Yes' : 'No'}`,
     `- **Companies to Skip:** ${skip.join(', ') || 'None'}`,
+    careerLine(S),
+    ...contactLines(S),
     ...detailLines(S),
   ];
 }
