@@ -1,7 +1,7 @@
 import { appIcon as I } from '../parts/appIcons.ts';
 import { wordmark } from '../parts/icons.ts';
 import { needing, shownMails, TYPE, type Mail, type State } from './data.ts';
-import { appCard, asking, avatar, esc, mailCount, message, nextCard, reading, replyBar, replyBox, statusTag, stepLine, summary, synced } from './pieces.ts';
+import { appCard, asking, avatar, esc, lit, mailCount, message, nextCard, reading, replyBar, replyBox, statusTag, stepLine, summary, synced } from './pieces.ts';
 
 /*
  * The example's laptop layout: side menu, top bar, and the Mails, mail, Applications and Dashboard pages.
@@ -29,10 +29,16 @@ function mailRow(m: Mail): string {
     </div>`;
 }
 
+/** Sync now; the soft white light runs round it while the sync runs, as in the app (30 Nov 2026). */
+function syncNow(s: State): string {
+  const button = `<button type="button" class="sa-btn" data-act="sync" ${s.syncing ? 'disabled' : ''}>${I('renew', 16, s.syncing ? 'spin' : '')} Sync now</button>`;
+  return s.syncing ? lit('work', button, 'round') : button;
+}
+
 function mailsView(s: State): string {
   return `<div class="sa-page">
     <div class="sa-head"><div><h3 class="sa-h1">Mails</h3><p class="sa-sub">${summary(needing(s).length, s.needsOnly)}</p></div>
-      <div class="sa-sync"><span>${synced(s)}</span><button type="button" class="sa-btn" data-act="sync" ${s.syncing ? 'disabled' : ''}>${I('renew', 16, s.syncing ? 'spin' : '')} Sync now</button></div></div>
+      <div class="sa-sync"><span>${synced(s)}</span>${syncNow(s)}</div></div>
     <div class="sa-tabline">
       <div class="sa-tabs"><span class="on">Job mails <i>${s.mails.length}</i></span><span>Whole inbox</span><span class="c-hide">Restricted</span></div>
       <div class="sa-tools"><div class="sa-search">${I('search', 14)} Search mails</div><span class="sa-ghost">${I('filter', 16)} Filters</span><span class="sa-filter c-hide">Sort: Newest first ${I('chevronDown', 14)}</span></div>
@@ -137,6 +143,12 @@ function nowCard({ go, icon: ic, title: k, value: v, note: d, dot = false }: Now
   return `<${tag} class="sa-panel"><span class="k">${I(ic, 16)} ${k}${dot ? '<i class="sa-dot"></i>' : ''}</span>${arrow}<b>${v}</b><span class="d">${d}</span></${go ? 'button' : 'div'}>`;
 }
 
+/** Needs action; the warm light runs round it while something waits, as in the app (30 Nov 2026). */
+function needsCard(open: number): string {
+  const needs = nowCard({ go: 'mails', icon: 'todo', title: 'Needs action', value: open, note: 'Answer them, or mark them done', dot: open > 0 });
+  return open ? lit('warm', needs) : needs;
+}
+
 /** The Dashboard page, as in the app; the phone layout shows the same page without its outer frame. */
 export function dashView(s: State): string {
   const open = needing(s).length;
@@ -147,7 +159,7 @@ export function dashView(s: State): string {
     <h4 class="sa-sec">Needs you now</h4>
     <div class="sa-now">
       ${nowCard({ go: 'mails', icon: 'mail', title: 'New job mails', value: fresh, note: fresh ? 'Open them on Mails' : 'You have opened every job mail' })}
-      ${nowCard({ go: 'mails', icon: 'todo', title: 'Needs action', value: open, note: 'Answer them, or mark them done', dot: open > 0 })}
+      ${needsCard(open)}
       ${nowCard({ icon: 'calendar', title: 'Interviews coming up', value: 0, note: 'No interviews booked yet' })}
     </div>
     <div class="sa-sechead"><h4 class="sa-sec">Your progress</h4><span class="sa-filter">Last 30 days ${I('chevronDown', 14)}</span></div>
