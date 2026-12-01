@@ -1,0 +1,131 @@
+/*
+ * The edge light, as in the app (owner, 30 Nov 2026; copied from the app's index.css): a light that
+ * runs round a box. Warm while something needs the user (Needs action, the next step); soft white
+ * while NorthList works (a sync, the AI writing a reply). The box stays flat: the halo sits behind
+ * it and the ring is only its edge. Reduce motion: no light at all.
+ */
+:root { --edge-work: rgb(24 24 27 / 0.7); --edge-work-dim: rgb(120 120 130 / 0.45); }
+:root[data-theme='dark'] { --edge-work: rgb(255 255 255 / 0.95); --edge-work-dim: rgb(190 190 200 / 0.55); }
+@property --edge-angle {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+.edge-light {
+  position: relative;
+  isolation: isolate;
+}
+.edge-light[data-tone='warm'] {
+  --edge-1: #f2c94c;
+  --edge-2: #f2994a;
+  --edge-3: #ec6fa8;
+  --edge-4: #f0625a;
+}
+.edge-light[data-tone='late'] {
+  --edge-1: #f0625a;
+  --edge-2: #f2994a;
+  --edge-3: #ec6fa8;
+  --edge-4: #f0625a;
+}
+.edge-light[data-tone='work'] {
+  --edge-1: var(--edge-work-dim);
+  --edge-2: var(--edge-work);
+  --edge-3: var(--edge-work-dim);
+  --edge-4: var(--edge-work);
+}
+.edge-light-ring,
+.edge-light-halo {
+  position: absolute;
+  pointer-events: none;
+  border-radius: inherit;
+  background: conic-gradient(
+    from var(--edge-angle),
+    transparent 0deg 120deg,
+    var(--edge-1) 170deg,
+    var(--edge-2) 230deg,
+    var(--edge-3) 290deg,
+    var(--edge-4) 340deg,
+    transparent 360deg
+  );
+}
+/* The edge: a 1.5px ring cut out of the light. */
+.edge-light-ring {
+  inset: 0;
+  z-index: 2;
+  padding: 1.5px;
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+  animation:
+    edge-ring-open 1700ms cubic-bezier(0.35, 0, 0.25, 1) 120ms both,
+    edge-turn 8s linear 1820ms infinite;
+}
+/* The halo: the same light, blurred, behind the box, so only its outside glows. */
+.edge-light-halo {
+  inset: 3px;
+  z-index: 0;
+  filter: blur(16px);
+  animation:
+    edge-halo-open 1700ms cubic-bezier(0.35, 0, 0.25, 1) 120ms both,
+    edge-turn 8s linear 1820ms infinite;
+}
+.edge-light[data-tone='work'] > .edge-light-ring,
+.edge-light[data-tone='work'] > .edge-light-halo {
+  animation-duration: 1200ms, 2.4s;
+  animation-delay: 60ms, 1260ms;
+}
+.edge-light > :not(.edge-light-ring, .edge-light-halo) {
+  position: relative;
+  z-index: 1;
+  border-radius: inherit;
+}
+@keyframes edge-ring-open {
+  0% {
+    --edge-angle: 0deg;
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  100% {
+    --edge-angle: 360deg;
+    opacity: 0.6;
+  }
+}
+@keyframes edge-halo-open {
+  0% {
+    --edge-angle: 0deg;
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.5;
+  }
+  100% {
+    --edge-angle: 360deg;
+    opacity: 0.2;
+  }
+}
+@keyframes edge-turn {
+  from {
+    --edge-angle: 0deg;
+  }
+  to {
+    --edge-angle: 360deg;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .edge-light-ring,
+  .edge-light-halo { display: none; }
+}
+/* Where the pictures wrap a box: the light takes the box's place and the box fills it. */
+.sa-now > .edge-light > .sa-panel,
+.sa-tiles > .edge-light > .sa-tile { height: 100%; }
+.sa-now > .edge-light, .sa-tiles > .edge-light { border-radius: 16px; }
+.sa-cards > .edge-light { border-radius: 16px; }
+.sa-pmain > .edge-light { margin: 0 16px; border-radius: 16px; }
+.sa-pmain > .edge-light > .sa-stepc { width: 100%; margin: 0; }
+.edge-light.round { border-radius: 999px; }
