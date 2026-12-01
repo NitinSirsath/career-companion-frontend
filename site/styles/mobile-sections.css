@@ -76,7 +76,11 @@ body[data-page='mobile'] { --mb-out: cubic-bezier(0.23, 1, 0.32, 1); }
 .mb-art-reply .caret { display: inline-block; width: 1px; height: 16px; vertical-align: -3px; background: var(--text-2); animation: mb-caret 1s steps(1) infinite; }
 @keyframes mb-caret { 50% { opacity: 0; } }
 .mb-art-reply .bar { display: flex; align-items: center; gap: 14px; padding-top: 12px; border-top: 1px solid var(--lg-line); color: var(--dim); }
-.mb-art-reply .bar .lg-btn { margin-left: auto; }
+.mb-art-reply .bar .lg-btn.improve { margin-left: auto; animation: mb-word 8s var(--mb-out) infinite; animation-delay: 1000ms; }
+.mb-art-reply .bar .lg-btn.pri { margin-left: 0; }
+/* One reply box (owner, 1 Dec 2026): the AI's choices sit under the empty reply and step aside once it is written */
+.mb-art-reply .chips { animation: mb-chips 8s ease infinite; }
+@keyframes mb-chips { 0%, 13% { opacity: 1; } 16%, 88% { opacity: 0; } 94%, 100% { opacity: 1; } }
 .mb-art-reply .send { animation: mb-send 8s ease infinite; }
 @keyframes mb-send { 0%, 72% { transform: none; filter: none; } 75% { transform: scale(0.95); filter: brightness(0.85); } 79%, 100% { transform: none; filter: none; } }
 
@@ -125,20 +129,117 @@ html.no-motion .lg-cell[data-live] * { animation: none !important; }
 .mb-art-off .r { display: grid; gap: 2px; padding: 12px 16px; border-bottom: 1px solid var(--lg-line); font-size: 12px; line-height: 16px; color: var(--text-3); }
 .mb-art-off .r b { font-size: 14px; line-height: 20px; color: var(--text-2); }
 
-/* ---------- 4. The lock screen on the lit stage, two facts under it ---------- */
-.mb-lockstage { height: 560px; }
-.mb-lock { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; padding-top: 72px; color: var(--text); }
-.mb-lock .date { font-size: 18px; font-weight: 500; color: rgb(255 255 255 / 0.6); }
-.mb-lock .time { font-size: 72px; line-height: 1.04; font-weight: 600; letter-spacing: -0.02em; color: rgb(255 255 255 / 0.72); }
-.mb-lock .stack { position: relative; width: min(420px, calc(100% - 48px)); margin-top: 48px; }
-.mb-lock .n { position: relative; display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 14px 16px; border-radius: 20px;
-  background: rgb(42 43 48 / 0.9); border: 1px solid var(--lg-line-2); box-shadow: 0 24px 60px rgb(0 0 0 / 0.5); font-size: 14px; line-height: 20px; }
-.mb-lock .n.back { position: absolute; z-index: 0; left: 0; right: 0; top: 14px; transform: scale(0.92); transform-origin: 50% 100%; background: #1e1f23; box-shadow: none; }
-.mb-lock .n.back > * { visibility: hidden; }
-.mb-lock .n:not(.back) { z-index: 1; }
+/* ---------- 4. The lock screen on the lit stage: alerts arrive one after another, then gather (owner, 1 Dec 2026) ---------- */
+.mb-lockstage { height: 640px; }
+.mb-lock { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; padding-top: 56px; color: var(--text); }
+.mb-lock .date { font-size: 17px; font-weight: 500; color: rgb(255 255 255 / 0.6); }
+.mb-lock .time { font-size: 64px; line-height: 1.04; font-weight: 600; letter-spacing: -0.02em; color: rgb(255 255 255 / 0.72); }
+.mb-lock .stack { position: relative; width: min(420px, calc(100% - 48px)); height: 330px; margin-top: 32px; }
+.mb-lock .n { position: absolute; left: 0; right: 0; top: 0; z-index: calc(1 + var(--i)); display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 14px 16px; border-radius: 20px; transform-origin: 50% 100%;
+  background: rgb(42 43 48 / 0.92); border: 1px solid var(--lg-line-2); box-shadow: 0 24px 60px rgb(0 0 0 / 0.5); font-size: 14px; line-height: 20px;
+  transform: translateY(calc((3 - var(--i)) * 82px)); }
 .mb-lock .n .ic { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 10px; background: #0b0c0e; }
+.mb-lock .n .tx { min-width: 0; }
+.mb-lock .n .tx span { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .mb-lock .n b { display: block; font-weight: 600; }
-.mb-lock .n .when { align-self: start; font-size: 12px; color: var(--text-3); }
+.mb-lock .n .when { align-self: start; font-size: 12px; color: var(--text-3); opacity: 0; }
+.mb-lock .n[style*="--i:3"] .when { opacity: 1; }
+@media (prefers-reduced-motion: no-preference) {
+  .mb-lock .n { animation: 22s linear infinite both; }
+  .mb-lock .n:nth-child(4) { animation-name: mb-n0; }
+  .mb-lock .n:nth-child(3) { animation-name: mb-n1; }
+  .mb-lock .n:nth-child(2) { animation-name: mb-n2; }
+  .mb-lock .n:nth-child(1) { animation-name: mb-n3; }
+  .mb-lock .n:nth-child(4) .tx { animation: mb-tx0 22s linear infinite both; }
+  .mb-lock .n:nth-child(3) .tx { animation: mb-tx1 22s linear infinite both; }
+  .mb-lock .n:nth-child(2) .tx { animation: mb-tx2 22s linear infinite both; }
+  .mb-lock .n:nth-child(4) .when { animation: mb-now0 22s linear infinite both; }
+  .mb-lock .n:nth-child(3) .when { animation: mb-now1 22s linear infinite both; }
+  .mb-lock .n:nth-child(2) .when { animation: mb-now2 22s linear infinite both; }
+  /* The screen wakes a little with each alert */
+  .mb-lock .date, .mb-lock .time { animation: mb-wake 22s linear infinite both; }
+  /* Each move eases like a sheet settling */
+  .mb-lock .n, .mb-lock .n .tx { animation-timing-function: cubic-bezier(0.23, 1, 0.32, 1); }
+}
+@keyframes mb-n0 {
+  0.00% { opacity: 0; transform: translateY(-28px) scale(0.96); }
+  4.55% { opacity: 0; transform: translateY(-28px) scale(0.96); }
+  7.27% { opacity: 1; transform: translateY(0); }
+  20.45% { opacity: 1; transform: translateY(0px); }
+  23.18% { opacity: 1; transform: translateY(82px); }
+  36.36% { opacity: 1; transform: translateY(82px); }
+  39.09% { opacity: 1; transform: translateY(164px); }
+  52.27% { opacity: 1; transform: translateY(164px); }
+  55.00% { opacity: 1; transform: translateY(246px); }
+  70.45% { opacity: 1; transform: translateY(246px); }
+  74.09% { opacity: 0; transform: translateY(22px) scale(0.88); }
+  90.91% { opacity: 0; transform: translateY(22px) scale(0.88); }
+  94.55% { opacity: 0; transform: translateY(22px) scale(0.88); }
+  100.00% { opacity: 0; transform: translateY(-28px) scale(0.96); }
+}
+@keyframes mb-n1 {
+  0.00% { opacity: 0; transform: translateY(-28px) scale(0.96); }
+  20.45% { opacity: 0; transform: translateY(-28px) scale(0.96); }
+  23.18% { opacity: 1; transform: translateY(0); }
+  36.36% { opacity: 1; transform: translateY(0px); }
+  39.09% { opacity: 1; transform: translateY(82px); }
+  52.27% { opacity: 1; transform: translateY(82px); }
+  55.00% { opacity: 1; transform: translateY(164px); }
+  70.45% { opacity: 1; transform: translateY(164px); }
+  74.09% { opacity: 1; transform: translateY(22px) scale(0.88); }
+  90.91% { opacity: 1; transform: translateY(22px) scale(0.88); }
+  94.55% { opacity: 0; transform: translateY(22px) scale(0.88); }
+  100.00% { opacity: 0; transform: translateY(-28px) scale(0.96); }
+}
+@keyframes mb-n2 {
+  0.00% { opacity: 0; transform: translateY(-28px) scale(0.96); }
+  36.36% { opacity: 0; transform: translateY(-28px) scale(0.96); }
+  39.09% { opacity: 1; transform: translateY(0); }
+  52.27% { opacity: 1; transform: translateY(0px); }
+  55.00% { opacity: 1; transform: translateY(82px); }
+  70.45% { opacity: 1; transform: translateY(82px); }
+  74.09% { opacity: 1; transform: translateY(12px) scale(0.94); }
+  90.91% { opacity: 1; transform: translateY(12px) scale(0.94); }
+  94.55% { opacity: 0; transform: translateY(12px) scale(0.94); }
+  100.00% { opacity: 0; transform: translateY(-28px) scale(0.96); }
+}
+@keyframes mb-n3 {
+  0.00% { opacity: 0; transform: translateY(-28px) scale(0.96); }
+  52.27% { opacity: 0; transform: translateY(-28px) scale(0.96); }
+  55.00% { opacity: 1; transform: translateY(0); }
+  70.45% { opacity: 1; transform: translateY(0px); }
+  74.09% { opacity: 1; transform: translateY(0); }
+  90.91% { opacity: 1; transform: translateY(0); }
+  94.55% { opacity: 0; transform: translateY(0); }
+  100.00% { opacity: 0; transform: translateY(-28px) scale(0.96); }
+}
+@keyframes mb-tx0 {
+  0%, 70.45% { opacity: 1; }
+  73.18%, 100% { opacity: 0; }
+}
+@keyframes mb-now0 { 0%, 20.45% { opacity: 1; } 21.82%, 100% { opacity: 0; } }
+@keyframes mb-tx1 {
+  0%, 70.45% { opacity: 1; }
+  73.18%, 100% { opacity: 0; }
+}
+@keyframes mb-now1 { 0%, 36.36% { opacity: 1; } 37.73%, 100% { opacity: 0; } }
+@keyframes mb-tx2 {
+  0%, 70.45% { opacity: 1; }
+  73.18%, 100% { opacity: 0; }
+}
+@keyframes mb-now2 { 0%, 52.27% { opacity: 1; } 53.64%, 100% { opacity: 0; } }
+@keyframes mb-tx3 {
+  0%, 70.45% { opacity: 1; }
+}
+
+@keyframes mb-wake {
+  0% { opacity: 0.55; }
+  4.55% { opacity: 0.55; } 5.91% { opacity: 1; } 15.45% { opacity: 0.55; }
+  20.45% { opacity: 0.55; } 21.82% { opacity: 1; } 31.36% { opacity: 0.55; }
+  36.36% { opacity: 0.55; } 37.73% { opacity: 1; } 47.27% { opacity: 0.55; }
+  52.27% { opacity: 0.55; } 53.64% { opacity: 1; } 63.18% { opacity: 0.55; }
+  100% { opacity: 0.55; }
+}
 
 /* ---------- 5. Close: one lit frame ---------- */
 .mb-close { padding-block: 128px; }
@@ -185,10 +286,10 @@ html.no-motion .lg-cell[data-live] * { animation: none !important; }
   .mb-art-home { grid-template-columns: repeat(5, 44px); gap: 24px 14px; padding: 16px; }
   .mb-art-home .lg-tile { width: 44px; height: 44px; border-radius: 12px; }
   .mb-art-off { margin-top: 32px; width: calc(100% - 48px); }
-  .mb-lockstage { height: 460px; }
-  .mb-lock { padding-top: 40px; }
-  .mb-lock .time { font-size: 60px; }
-  .mb-lock .stack { margin-top: 32px; }
+  .mb-lockstage { height: 620px; }
+  .mb-lock { padding-top: 36px; }
+  .mb-lock .time { font-size: 56px; }
+  .mb-lock .stack { width: calc(100% - 32px); margin-top: 24px; }
   .mb-close { padding-block: 80px; }
   .mb-close-in { padding: 72px 24px; gap: 32px; justify-items: stretch; text-align: left; }
   .mb-close-in .mb-get-phone { margin-top: 0; }
