@@ -222,7 +222,7 @@ export function PhoneHomeScreen({ added }: { added: boolean }) {
         ))}
         <AppIcon size={40} mark={22} className={added ? 'ob-popin' : 'opacity-15'} />
       </div>
-      <div className="ns mt-2 text-center">NorthList · Share › Add to Home Screen</div>
+      <div className="ns mt-2 text-center">NorthList · ⋯ › Share › Add to Home Screen</div>
     </HalfPhone>
   );
 }
