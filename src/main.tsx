@@ -74,6 +74,7 @@ function App() {
             {user && <AlertsCheck userId={user.id} />}
             <RouterProvider router={router} context={{ user }} />
           </>
+        )
       }
     </SignInGate>
   );
