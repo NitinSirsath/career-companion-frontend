@@ -9,7 +9,7 @@ import { usePhoneNav } from './phoneNav';
  * screens 2 and 13): a glass circle, a glass field, a glass circle, where a tab's first page has
  * the tab bar. The tab bar's glass reshapes into the field as the page slides in, so the field
  * itself draws no glass in the frame. Put one `BarField` and up to two `BarCircle`s inside, in
- * order: `<PhoneBottomBar label="Mail actions"><BarCircle/><BarField/><BarCircle/></PhoneBottomBar>`.
+ * order: `<PhoneBottomBar label="Mail actions"><BarField/><BarCircle/></PhoneBottomBar>`.
  */
 export function PhoneBottomBar({ label, children }: { label: string; children: ReactNode }) {
   const place = usePhoneNav()?.barTarget;
@@ -22,7 +22,7 @@ export function PhoneBottomBar({ label, children }: { label: string; children: R
   );
 }
 
-/** A round glass button in the bottom bar: AI reply, Open in Gmail. */
+/** A round glass button in the bottom bar: Open in Gmail. */
 export function BarCircle({
   label,
   className,
