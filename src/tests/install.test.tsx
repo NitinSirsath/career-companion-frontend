@@ -140,10 +140,21 @@ describe('the card', () => {
     act(() => openInstall());
     const card = screen.getByRole('complementary', { name: 'Install NorthList' });
     expect(card).toHaveTextContent('Add NorthList to your Home Screen');
-    // The Share icon sits between "Share" and the comma.
-    expect(card).toHaveTextContent(/Tap Share ?, then Add to Home Screen\./);
+    // Since iOS 26 Share sits under ⋯; the Share icon sits between "Share" and the comma.
+    expect(card).toHaveTextContent(
+      /Tap ⋯, then Share ?, then Add to Home Screen\. Keep “Open as Web App” on\./,
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Got it' }));
     expect(screen.queryByRole('complementary')).toBeNull();
+  });
+
+  it('gives the same iPhone steps on a wider screen, as on an iPad', () => {
+    setAgent(IPHONE_UA);
+    render(<InstallCard />);
+    act(() => openInstall());
+    expect(screen.getByRole('complementary', { name: 'Install NorthList' })).toHaveTextContent(
+      /Tap ⋯, then Share ?, then Add to Home Screen\. Keep “Open as Web App” on\./,
+    );
   });
 
   it('"Install app" opens the install box at once where there is one', async () => {
