@@ -26,22 +26,10 @@ import { PhoneJobMailInfo, PhoneJobMailTop } from './PhoneJobMail';
 import { useConversationActions } from './useConversationActions';
 import { useStepDone } from './useStepDone';
 
-type AiStart = { choice: string | null };
-
 const MENU_ROW = cn(ITEM_CLASS, 'min-h-11 justify-start gap-3 text-[17px]');
 
 /** The conversation as activity, with the reply that the bottom bar opens. */
-function PhoneThread({
-  detail,
-  aiStart,
-  onStarted,
-  replyAsks,
-}: {
-  detail: ConversationDetail;
-  aiStart: AiStart | null;
-  onStarted: () => void;
-  replyAsks: number;
-}) {
+function PhoneThread({ detail, replyAsks }: { detail: ConversationDetail; replyAsks: number }) {
   const { conversation } = detail;
   // "Reply" on the application page brings the user here with the reply open.
   const startReply = useLocation({ select: (location) => !!location.state.openReply });
@@ -66,8 +54,6 @@ function PhoneThread({
             model: conversation.analyzedBy
               ? modelName(conversation.analyzedBy.provider, conversation.analyzedBy.model)
               : null,
-            start: aiStart,
-            onStarted,
           },
         }}
         replyAsks={replyAsks}
@@ -144,17 +130,15 @@ function PhoneMailTools({ detail, onInfo }: { detail: ConversationDetail; onInfo
  * A job mail on a phone (owner, 18 Nov 2026, mock `PHONE-LINEAR-mock/` #2, Linear's issue view): a
  * grey "who · when" line, the subject big and bold, "For ◔ company · role", the facts as pills in
  * one round card, the next step with the AI's reading under it, and the mails as activity. At the
- * bottom: ✦ AI reply · Reply · Open in Gmail.
+ * bottom: Reply · Open in Gmail; the AI help is inside the reply (owner, 1 Dec 2026).
  */
 export function PhoneMailPage({ detail }: { detail: ConversationDetail }) {
   const { conversation } = detail;
   const [replyAsks, setReplyAsks] = useState(0);
-  const [aiStart, setAiStart] = useState<AiStart | null>(null);
   const [info, setInfo] = useState(false);
   const [statusNotice, setStatusNotice] = useState<HTMLElement | null>(null);
-  const reply = (start: AiStart | null) => {
+  const reply = () => {
     holdKeyboard();
-    setAiStart(start);
     setReplyAsks((asks) => asks + 1);
   };
   return (
@@ -175,19 +159,9 @@ export function PhoneMailPage({ detail }: { detail: ConversationDetail }) {
           <FakeOfferNotice reason={conversation.fakeOfferWarning} />
         </div>
       )}
-      <PhoneJobMailTop detail={detail} onReply={() => reply(null)} />
-      <PhoneThread
-        detail={detail}
-        aiStart={aiStart}
-        onStarted={() => setAiStart(null)}
-        replyAsks={replyAsks}
-      />
-      <PhoneMailBottomBar
-        detail={detail}
-        onReply={() => reply(null)}
-        // The reply opens with the AI's choices and the hint box ready (owner, 13 Nov 2026).
-        onAiReply={() => reply({ choice: null })}
-      />
+      <PhoneJobMailTop detail={detail} onReply={reply} />
+      <PhoneThread detail={detail} replyAsks={replyAsks} />
+      <PhoneMailBottomBar detail={detail} onReply={reply} />
       <PhoneJobMailInfo detail={detail} open={info} onOpenChange={setInfo} />
     </div>
   );
