@@ -278,7 +278,7 @@ function PhoneReply() {
       </div>
       <div className="mt-2 flex justify-between text-[11px]">
         <span className="inline-flex items-center gap-1 rounded-full bg-surface-subtle px-2.5 py-1">
-          <AiIcon size={12} aria-hidden="true" /> AI
+          <AiIcon size={12} aria-hidden="true" /> Improve
         </span>
         <span className="rounded-full bg-accent px-2.5 py-1 text-on-accent">Send</span>
       </div>
