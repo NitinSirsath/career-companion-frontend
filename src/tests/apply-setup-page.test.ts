@@ -9,10 +9,15 @@ import {
   badDates,
   birthDate,
   digits,
+  finishAnswers,
   grouped,
+  KEEP_DONE_MINUTES,
+  KEEP_OPEN_HOURS,
+  keptFresh,
   newState,
   parseDate,
   readFacts,
+  readMissing,
   settleExpected,
   totalYears,
   totalYearsCount,
@@ -283,6 +288,110 @@ describe('the answers', () => {
       '- **Graduation Year:** 2020',
     ])
       expect(block).toContain(line);
+  });
+});
+
+describe('page first, chat second', () => {
+  it('writes the name and contact the user checked or fixed, and the career pages', () => {
+    const S = newState();
+    applyResume(S, facts({ phoneCountryCode: '+91', phoneNumber: '98200 12345' }), TODAY);
+    S.resume!.email = 'rahul.v@example.com';
+    S.careerPages = ['acme.com/careers', 'nova.io/jobs'];
+    const block = answers(S);
+    for (const line of [
+      '- **First Name:** Rahul',
+      '- **Last Name:** Verma',
+      '- **Email:** rahul.v@example.com',
+      '- **Phone Country Code:** +91',
+      '- **Phone Number:** 98200 12345',
+      '- **Location (City, Country):** Pune, India',
+      '- **Company Career Page URLs:** acme.com/careers, nova.io/jobs',
+    ])
+      expect(block).toContain(line);
+    S.careerPages = [];
+    expect(answers(S)).toContain('- **Company Career Page URLs:** None');
+  });
+
+  it('reads only clean missing questions from the link', () => {
+    expect(
+      readMissing([
+        { label: '**Postal Code:**' },
+        { label: 'Notice Period (Days)', ask: 'Notice period, in days', choices: ['0', 15, '30'] },
+        { ask: 'no label' },
+        'Gender',
+        null,
+      ]),
+    ).toEqual([
+      { label: 'Postal Code', ask: undefined, choices: undefined },
+      { label: 'Notice Period (Days)', ask: 'Notice period, in days', choices: ['0', '15', '30'] },
+    ]);
+    expect(readMissing('Postal Code')).toEqual([]);
+  });
+
+  it('gives back one profile line per missing question, None when skipped', () => {
+    const S = newState();
+    S.finish = readMissing([
+      { label: 'Notice Period (Days)', choices: ['0', '30'] },
+      { label: 'Postal Code' },
+      { label: 'LinkedIn Profile URL' },
+    ]);
+    S.finishValues = { 0: '30', 1: ' 411001 ' };
+    expect(finishAnswers(S)).toBe(
+      [
+        'BEGIN NORTHLIST ANSWERS',
+        '',
+        '## profile.md',
+        '- **Notice Period (Days):** 30',
+        '- **Postal Code:** 411001',
+        '- **LinkedIn Profile URL:** None',
+        '',
+        'END NORTHLIST ANSWERS',
+      ].join('\n'),
+    );
+  });
+
+  it('never sends the user to the chat for what the page can ask', () => {
+    const views = site('apply/setup/views.ts');
+    expect(views).not.toContain('Tell your AI in the chat');
+    expect(views).toContain('id="edit-contact"');
+    expect(views).toContain("q('Company career pages'");
+    expect(views).toContain('Your AI could not read ${esc(S.readError)}.');
+    const page = site('apply/setup/setup.ts');
+    expect(page).toContain("first?.error === 'unreadable'");
+    expect(page).toContain('const missing = readMissing(first?.missing);');
+    // A missing-questions page is never brought back as a setup
+    expect(page).toContain('saved.finish?.length');
+  });
+});
+
+describe('answers kept in this browser', () => {
+  const now = Date.UTC(2026, 11, 1, 17, 30);
+  const ago = (minutes: number) => now - minutes * 60_000;
+
+  it('keeps a finished setup only while the AI reads it, so a later setup never opens on Done', () => {
+    expect(keptFresh(ago(1), true, now)).toBe(true);
+    expect(keptFresh(ago(KEEP_DONE_MINUTES), true, now)).toBe(true);
+    expect(keptFresh(ago(KEEP_DONE_MINUTES + 1), true, now)).toBe(false);
+  });
+
+  it('keeps answers not finished yet for a day, so the user can come back to them', () => {
+    expect(keptFresh(ago(KEEP_DONE_MINUTES + 1), false, now)).toBe(true);
+    expect(keptFresh(ago(KEEP_OPEN_HOURS * 60), false, now)).toBe(true);
+    expect(keptFresh(ago(KEEP_OPEN_HOURS * 60 + 1), false, now)).toBe(false);
+  });
+
+  it('starts fresh from what was kept before this rule, with no time', () => {
+    expect(keptFresh(undefined, true, now)).toBe(false);
+    expect(keptFresh('2026-12-01', false, now)).toBe(false);
+    expect(keptFresh(ago(-5), false, now)).toBe(false);
+  });
+
+  it('saves the time with the answers, and clears an old or finished setup', () => {
+    const page = site('apply/setup/setup.ts');
+    expect(page).toContain('JSON.stringify({ ...S, at: Date.now() })');
+    expect(page).toMatch(
+      /!keptFresh\(at, saved\.step === DONE, Date\.now\(\)\)\) \{\s*forget\(\);/,
+    );
   });
 });
 
