@@ -80,9 +80,9 @@ function PhoneInstallCard({ ios, onLater }: { ios: boolean; onLater: () => void 
       <p className="text-[13.5px] leading-[1.4] text-text-secondary">
         {ios ? (
           <>
-            Tap Share{' '}
+            Tap ⋯, then Share{' '}
             <ShareIcon size={15} aria-label="Share" className="inline -translate-y-px text-link" />,
-            then Add to Home Screen.
+            then Add to Home Screen. Keep “Open as Web App” on.
           </>
         ) : (
           'Open it from your home screen, in its own window.'
@@ -142,13 +142,13 @@ export function InstallCard({ phone = false }: { phone?: boolean }) {
         <p className="mt-0.5 leading-5 text-text-secondary">
           {ios ? (
             <>
-              Tap Share{' '}
+              Tap ⋯, then Share{' '}
               <ShareIcon
                 size={16}
                 aria-label="Share"
                 className="inline -translate-y-px text-link"
               />
-              , then Add to Home Screen.
+              , then Add to Home Screen. Keep “Open as Web App” on.
             </>
           ) : (
             'Open it from your dock or home screen, in its own window.'
