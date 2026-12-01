@@ -97,13 +97,12 @@
         <figure class="lg-cell" data-live>
           <div class="lg-pic" aria-hidden="true">
             <div class="lg-ui mb-art-reply">
-              <span class="lg-o"><i data-app-icon="ai" data-size="14"></i>Reply with AI</span>
-              <span class="chips"><span class="lg-chip pick">Take Tue, Nov 4, 11:00 AM</span><span class="lg-chip">Ask for another time</span></span>
               <p><span class="w" style="--i:0">Hi </span><span class="w" style="--i:1">Priya, </span><span class="w" style="--i:2">Tuesday </span><span class="w" style="--i:3">at </span><span class="w" style="--i:4">11:00 </span><span class="w" style="--i:5">AM </span><span class="w" style="--i:6">works </span><span class="w" style="--i:7">well </span><span class="w" style="--i:8">for </span><span class="w" style="--i:9">me. </span><span class="w" style="--i:10">Looking </span><span class="w" style="--i:11">forward </span><span class="w" style="--i:12">to </span><span class="w" style="--i:13">it. </span><span class="caret"></span></p>
-              <span class="bar"><i data-app-icon="bold" data-size="14"></i><i data-app-icon="italic" data-size="14"></i><i data-app-icon="list" data-size="14"></i><i data-app-icon="link" data-size="14"></i><span class="lg-btn pri send"><i data-app-icon="send" data-size="14"></i>Send</span></span>
+              <span class="chips"><span class="lg-chip pick">Take Tue, Nov 4, 11:00 AM</span><span class="lg-chip">Ask for another time</span></span>
+              <span class="bar"><i data-app-icon="bold" data-size="14"></i><i data-app-icon="italic" data-size="14"></i><i data-app-icon="list" data-size="14"></i><i data-app-icon="link" data-size="14"></i><span class="lg-btn improve"><i data-app-icon="ai" data-size="14"></i>Improve</span><span class="lg-btn pri send"><i data-app-icon="send" data-size="14"></i>Send</span></span>
             </div>
           </div>
-          <figcaption class="lg-cap"><b>Answers that fit the mail.</b><span>Pick one, change it, and send it from your own Gmail.</span></figcaption>
+          <figcaption class="lg-cap"><b>Answers that fit the mail.</b><span>Pick one, or write your own and let the AI improve it. Send it from your own Gmail.</span></figcaption>
         </figure>
         <figure class="lg-cell" data-live>
           <div class="lg-pic" aria-hidden="true">
@@ -176,13 +175,17 @@
       <p class="mb-side">When a mail asks something of you, NorthList tells your phone. Tap the alert to open that mail.</p>
     </div>
     <div class="lg rv">
-      <figure class="lg-stage mb-lockstage">
+      <figure class="lg-stage mb-lockstage" data-live>
+        <!-- Alerts arrive one after another (owner, 1 Dec 2026: "multiple notifications, long enough"): each lands on top
+             and the screen wakes, the older ones move down; then they gather into one stack, as an iPhone does, and it starts again -->
         <div class="mb-lock" aria-hidden="true">
           <p class="date">Monday, November 3</p>
           <p class="time">9:41</p>
           <div class="stack">
-            <div class="n back"><span class="ic"><i data-mark="20"></i></span><div><b>NorthList</b><span>Kestrel Labs: Finish the coding test</span></div><span class="when">2h ago</span></div>
-            <div class="n"><span class="ic"><i data-mark="20"></i></span><div><b>NorthList</b><span>Brightwave: Choose an interview time</span></div><span class="when">now</span></div>
+            <div class="n" style="--i:3"><span class="ic"><i data-mark="20"></i></span><div class="tx"><b>Halcyon</b><span>Share your portfolio link</span></div><span class="when">now</span></div>
+            <div class="n" style="--i:2"><span class="ic"><i data-mark="20"></i></span><div class="tx"><b>Lumen Health</b><span>Send your notice period</span></div><span class="when">now</span></div>
+            <div class="n" style="--i:1"><span class="ic"><i data-mark="20"></i></span><div class="tx"><b>Kestrel Labs</b><span>Finish the coding test</span></div><span class="when">now</span></div>
+            <div class="n" style="--i:0"><span class="ic"><i data-mark="20"></i></span><div class="tx"><b>Brightwave</b><span>Choose an interview time</span></div><span class="when">now</span></div>
           </div>
         </div>
         <figcaption class="lg-cap"><b>Only when a step needs you.</b><span>A new step from one of your mails. Tap it, and that mail opens.</span></figcaption>
