@@ -78,14 +78,20 @@ export function WelcomeStep() {
   );
 }
 
+/** Since iOS 26, Share sits under ⋯ in Safari's usual layout. */
 const IOS_STEPS = [
-  { title: 'Tap Share', line: 'at the bottom of Safari', Icon: ShareIcon },
+  { title: 'Tap ⋯, then Share', line: 'at the bottom of Safari', Icon: ShareIcon },
   {
     title: 'Tap “Add to Home Screen”',
     line: "Scroll down a little if you don't see it",
     Icon: null,
   },
-  { title: 'Tap Add', line: 'NorthList appears on your Home Screen', Icon: null },
+  // Switched off, the icon is a plain bookmark, and alerts do not work.
+  {
+    title: 'Keep “Open as Web App” on, then tap Add',
+    line: 'NorthList appears on your Home Screen',
+    Icon: null,
+  },
 ];
 
 /** iPhone and iPad: Safari has no install box, so the three taps are shown. */
