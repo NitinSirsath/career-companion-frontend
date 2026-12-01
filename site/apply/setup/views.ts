@@ -13,6 +13,7 @@ import {
   currentAmount,
   esc,
   expectedAmount,
+  finishAnswers,
   fmtDate,
   grouped,
   num,
@@ -121,8 +122,12 @@ export function expectedHTML(S: State): string {
 function resumeView(S: State, demo: boolean): View {
   const R = S.resume;
   const checks = ['Name and contact', 'Work history', 'Skills and years', 'Education'];
-  const drop = `<label class="drop" id="drop" tabindex="0">
-        <b>Drop your resume here</b>
+  // The AI could not read the last file: say why, and ask for another
+  const bad = S.readError
+    ? `<p class="read-error" role="alert"><b>Your AI could not read ${esc(S.readError)}.</b> It looks like a photo or a scan. Drop a PDF with text, like one saved from Word or Google Docs.</p>`
+    : '';
+  const drop = `${bad}<label class="drop" id="drop" tabindex="0">
+        <b>Drop your resume here</b>`
         <span>or <u>choose a file</u> · PDF</span>
         <input type="file" id="file" accept="application/pdf,.pdf" class="vh">
       </label>
