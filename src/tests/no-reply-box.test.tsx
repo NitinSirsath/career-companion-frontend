@@ -121,7 +121,6 @@ describe('a sender no reply can reach (owner, 26 Nov 2026)', () => {
       canReply = answer;
       show('/mails/thread-1');
       expect(await screen.findByText('Reply to Lumen Works…')).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: 'Reply with AI' })).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Reply' })).toBeInTheDocument();
       expect(screen.queryByText(NO_REPLY_NOTE)).not.toBeInTheDocument();
     },
@@ -150,7 +149,7 @@ describe('a sender no reply can reach (owner, 26 Nov 2026)', () => {
     expect(screen.queryByRole('form', { name: 'Reply' })).not.toBeInTheDocument();
   });
 
-  it('phone: AI reply and Reply as before for a sender who can get one', async () => {
+  it('phone: Reply as before for a sender who can get one', async () => {
     canReply = true;
     setWidth(PHONE_WIDTH);
     show('/mails/thread-1');
@@ -159,7 +158,6 @@ describe('a sender no reply can reach (owner, 26 Nov 2026)', () => {
       'Reply to Lumen Works',
     );
     expect(bar.getAllByRole('button').map((button) => button.getAttribute('aria-label'))).toEqual([
-      'AI reply',
       'Reply',
       'Open in Gmail',
     ]);
