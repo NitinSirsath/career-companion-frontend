@@ -14,12 +14,15 @@ import {
   digits,
   esc,
   grouped,
+  keptFresh,
   newState,
   readFacts,
+  readMissing,
   totalYears,
   words,
   yrs,
   type FileInfo,
+  type PageFacts,
   type Resume,
   type State,
   type TextKey,
@@ -64,7 +67,7 @@ const SAMPLE: Resume = {
 /* ── Keeping the answers until Done ─────────────────── */
 function save() {
   try {
-    localStorage.setItem(KEY, JSON.stringify(S));
+    localStorage.setItem(KEY, JSON.stringify({ ...S, at: Date.now() }));
   } catch {
     /* private window: the answers just are not kept */
   }
@@ -76,11 +79,17 @@ function forget() {
     /* nothing kept */
   }
 }
-/** Answers given earlier on this computer; a different resume starts fresh. */
+/** Answers given earlier on this computer; a different resume, or an old or finished setup, starts fresh. */
 function restore(R: Resume | null): boolean {
   try {
-    const saved = JSON.parse(localStorage.getItem(KEY) ?? 'null') as State | null;
-    if (!saved?.resume || (R?.email && saved.resume.email !== R.email)) return false;
+    const kept = JSON.parse(localStorage.getItem(KEY) ?? 'null') as (State & { at?: unknown }) | null;
+    if (!kept) return false;
+    const { at, ...saved } = kept;
+    if (!keptFresh(at, saved.step === DONE, Date.now())) {
+      forget();
+      return false;
+    }
+    if (!saved.resume || saved.finish?.length || (R?.email && saved.resume.email !== R.email)) return false;
     Object.assign(S, saved);
     return true;
   } catch {
@@ -108,13 +117,20 @@ function render() {
   if (bar) bar.style.width = `${(Math.min(S.step, DONE) / DONE) * 100}%`;
   // The AI reads this line when the user says "done" too early (instructions/setup_page.md, step 4)
   const note = $('#top-note');
-  if (note) note.textContent = S.step === DONE ? 'Done' : `Step ${S.step + 1} of ${DONE} · ${STEPS[S.step]}`;
+  if (note) note.textContent = topNote();
   if (form)
     form.innerHTML = `<h1 tabindex="-1">${esc(current.title)}</h1><p class="lead">${esc(current.sub)}</p>
       ${current.body}<p class="error" id="err" role="alert"></p>${footer(current)}`;
   document.title = pageTitle(current);
   if (S.step === NL) play();
   save();
+}
+
+/** The step line the AI reads when the user says "done" too early. */
+function topNote(): string {
+  if (S.step === DONE) return 'Done';
+  if (S.finish.length) return 'A few questions';
+  return `Step ${S.step + 1} of ${DONE} · ${STEPS[S.step]}`;
 }
 
 /** After an answer: only the button changes, so nothing jumps. */
@@ -165,6 +181,7 @@ function takeFile(f: { name: string; size: number; type?: string }) {
     return;
   }
   S.file = { name: f.name, size: f.size };
+  S.readError = '';
   render();
 }
 
@@ -178,6 +195,8 @@ function addItem(kind: string) {
   } else if (kind === 'title') {
     if (!S.titles.includes(v)) S.titles.push(v);
     if (!S.extraTitles.includes(v)) S.extraTitles.push(v);
+  } else if (kind === 'career') {
+    if (!S.careerPages.includes(v)) S.careerPages.push(v);
   } else if (!S.skipOthers.includes(v)) S.skipOthers.push(v);
   render();
   $(`#add-${kind}`)?.focus();
@@ -240,6 +259,7 @@ function onChoice(t: HTMLInputElement): boolean {
     location: () => (S.locations = checkedValues('location')),
     title: () => (S.titles = checkedValues('title')),
     skipOther: () => (S.skipOthers = checkedValues('skipOther')),
+    careerPage: () => (S.careerPages = checkedValues('careerPage')),
     english: () => (S.english = t.value),
     unlisted: () => (S.unlisted = t.value),
     gender: () => (S.gender = t.value),
@@ -263,7 +283,8 @@ function onChoice(t: HTMLInputElement): boolean {
     render();
     return true;
   }
-  if (t.name.startsWith('country-')) S.countries[Number(t.name.slice(8))].value = t.value as State['countries'][number]['value'];
+  if (t.name.startsWith('f-')) S.finishValues[t.name.slice(2)] = t.value;
+  else if (t.name.startsWith('country-')) S.countries[Number(t.name.slice(8))].value = t.value as State['countries'][number]['value'];
   else (byName[t.name] ?? byId[t.id])?.();
   return t.id === 'currency';
 }
@@ -307,6 +328,8 @@ function onInput(e: Event) {
     const want = $('#expected-words');
     if (want) want.textContent = expectedWords(S);
   } else if (TEXT[t.id]) S[TEXT[t.id]] = t.value;
+  else if (t.dataset.contact && S.resume) (S.resume as unknown as Record<string, string>)[t.dataset.contact] = t.value;
+  else if (t.dataset.finish !== undefined) S.finishValues[t.dataset.finish] = t.value;
   else return;
   refresh();
 }
@@ -340,6 +363,11 @@ function onClick(e: Event) {
       S.editJobs = !S.editJobs;
       render();
     },
+    'edit-contact': () => {
+      S.editContact = !S.editContact;
+      render();
+      $<HTMLElement>(S.editContact ? '[data-contact="firstName"]' : '#edit-contact')?.focus();
+    },
     'change-file': startOver,
     sample: () => {
       takeFile({ name: 'Sample_Resume.pdf', size: 186412, type: 'application/pdf' });
@@ -361,6 +389,7 @@ function wire() {
   form.addEventListener('submit', (e) => {
     e.preventDefault();
     if (current.blocked) return;
+    if (S.finish.length) return go(DONE); // only the missing questions: one screen, then Done
     if (S.step === NL) {
       S.northlist = 'opened';
       window.open(NL_SETUP, '_blank', 'noopener');
@@ -425,9 +454,17 @@ function wireTheme() {
 if (params.has('fresh')) forget();
 wire();
 wireTheme();
-const first = readFacts(location.hash);
-// The resume was given in the chat first: the facts are in the link, so start at "Is this you?"
-if (!restore(first) && applyResume(S, first)) {
+const first = readFacts(location.hash) as PageFacts | null;
+const missing = readMissing(first?.missing);
+if (missing.length) {
+  // Only the questions that are missing, on one screen (instructions/setup_page.md, section 6)
+  S.finish = missing;
+  S.finishReason = first?.reason === 'update' ? 'update' : 'setup';
+  S.resume = { firstName: first?.firstName ?? '' };
+} else if (first?.error === 'unreadable') {
+  // The AI could not read the dropped file: say why, and ask for another (instructions/setup_page.md, step 2)
+  S.readError = (first.resumeFile as FileInfo | undefined)?.name ?? 'your resume';
+} else if (!restore(first) && applyResume(S, first)) {
   S.file = (first?.resumeFile as FileInfo | undefined) ?? { name: 'resume.pdf', size: 0 };
   S.step = 1;
 }
