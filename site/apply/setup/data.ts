@@ -468,7 +468,7 @@ const careerLine = (S: State) => `- **Company Career Page URLs:** ${S.careerPage
 /** Only the questions that were missing, one profile.md line each; an unanswered one is `None`. */
 export function finishAnswers(S: State): string {
   const lines = S.finish.map((m, i) => `- **${m.label}:** ${(S.finishValues[i] ?? '').trim() || 'None'}`);
-  return ['BEGIN NORTHLIST ANSWERS', '', '## profile.md', ...lines, '', 'END NORTHLIST ANSWERS'].join('\\n');
+  return ['BEGIN NORTHLIST ANSWERS', '', '## profile.md', ...lines, '', 'END NORTHLIST ANSWERS'].join('\n');
 }
 
 function profileLines(S: State): string[] {
