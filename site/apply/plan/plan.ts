@@ -3,16 +3,24 @@
  * APPLY-TASKS-mock/plan.html). NorthList Apply's AI opens it at `start` (instructions/plan_page.md) in
  * place of the chat question: the user taps sites and numbers, presses Start, and the AI reads the plan
  * back from this page's text. Nothing is sent anywhere. Light by default, with the setup page's switch.
+ * Page first (owner, 1 Dec 2026): the user sets the run order here, can change the plan until `ready`, and
+ * gives the one portal password here when company sites are picked and none is saved yet. The password
+ * stays in this page's memory only, never in the browser's storage.
  */
 import { icon } from '../setup/views.ts';
 import {
   SAMPLES,
+  STORAGE_PREFIX,
   capOf,
   estimate,
   firstNumber,
   floorOf,
+  freshSaved,
   groupsFor,
   itemName,
+  needsPassword,
+  PASSWORD_RULES,
+  passwordOk,
   planBlock,
   planText,
   planWords,
@@ -28,6 +36,8 @@ import {
 const $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector<T>(s);
 const params = new URLSearchParams(location.search);
 const THEME_KEY = 'nl-apply-theme';
+const ARROW = (d: 'up' | 'down') =>
+  `<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d === 'up' ? 'M6 9.5v-7M3 5.5l3-3 3 3' : 'M6 2.5v7M3 6.5l3 3 3-3'}"/></svg>`;
 const TICK =
   '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m2.5 6.2 2.4 2.3 4.6-5"/></svg>';
 
@@ -45,19 +55,29 @@ const KEY = storageKey(facts);
 let picks: Counts = startPicks(facts);
 let done = false;
 let shown = false;
+/** The portal password lives only in this page's memory, never in localStorage. */
+let password = '';
+let passTouched = false;
 
 function save() {
   try {
-    localStorage.setItem(KEY, JSON.stringify({ picks, done }));
+    localStorage.setItem(KEY, JSON.stringify({ picks, done, at: Date.now() }));
   } catch {
     /* not kept on this computer */
   }
 }
+/** This start's picks, if the page was opened again within one start; older ones are cleared. */
 function restore() {
   try {
-    const saved = JSON.parse(localStorage.getItem(KEY) ?? 'null') as { picks?: Counts; done?: boolean } | null;
-    if (saved?.picks) picks = saved.picks;
-    done = saved?.done === true;
+    const now = Date.now();
+    for (const key of Object.keys(localStorage))
+      if (key.startsWith(STORAGE_PREFIX) && !freshSaved(localStorage.getItem(key), now))
+        localStorage.removeItem(key);
+    const saved = freshSaved(localStorage.getItem(KEY), now);
+    if (!saved) return;
+    picks = saved.picks;
+    // A plan that needed the password is not Done again: the password was never kept.
+    done = saved.done && !needsPassword(saved.picks, facts);
   } catch {
     /* start from the last plan */
   }
@@ -119,7 +139,9 @@ function renderTotal() {
     }`;
   }
   const go = $<HTMLButtonElement>('#go');
-  if (go) go.disabled = !est.jobs;
+  const passMissing = needsPassword(picks, facts) && !passwordOk(password);
+  if (go) go.disabled = !est.jobs || passMissing;
+  if (passMissing && est.jobs && total) total.querySelector('small')!.textContent = 'Add the password for company sites to start.';
   const reset = $('#reset');
   if (reset) reset.hidden = !Object.keys(facts.last).length || planText(picks) === planText(startPicks(facts));
 }
@@ -137,10 +159,81 @@ function renderPlan() {
           `<section class="pl-group"><h2>${g.title}<small>${g.hint}</small></h2><ul class="rows">${g.items.map(row).join('')}</ul></section>`,
       )
       .join('')}
-    <p class="note">Jobs run in this order, top to bottom. Want another order? Write the plan in the chat, like <code>workday 2, linkedin 10</code>.</p>
+    ${orderSection()}
+    ${passSection()}
   </div>`;
   shown = true;
+  const input = $<HTMLInputElement>('#portal-pass');
+  if (input) input.value = password;
+  drawRules();
   renderTotal();
+}
+
+/* ── Run order, set with up and down (owner, 1 Dec 2026) ── */
+function orderSection(): string {
+  const keys = Object.keys(picks).filter((k) => (picks[k] ?? 0) > 0);
+  if (keys.length < 2) return '';
+  const row = (k: string, i: number) => {
+    const name = esc(itemName(k));
+    return `<li><span class="nm"><b><span class="pl-n">${i + 1}</span>${name}</b></span>
+      <span class="pl-mv" role="group" aria-label="${name} in the order">
+        <button type="button" data-move="${k}" data-d="-1" aria-label="Move ${name} up" ${i ? '' : 'disabled'}>${ARROW('up')}</button>
+        <button type="button" data-move="${k}" data-d="1" aria-label="Move ${name} down" ${i < keys.length - 1 ? '' : 'disabled'}>${ARROW('down')}</button>
+      </span></li>`;
+  };
+  return `<section class="pl-group pl-order"><h2>Run order<small>Top runs first</small></h2><ol class="rows">${keys.map(row).join('')}</ol></section>`;
+}
+function move(key: string, by: number) {
+  const keys = Object.keys(picks);
+  const i = keys.indexOf(key);
+  const j = i + by;
+  if (i < 0 || j < 0 || j >= keys.length) return false;
+  [keys[i], keys[j]] = [keys[j], keys[i]];
+  picks = Object.fromEntries(keys.map((k) => [k, picks[k]]));
+  return true;
+}
+
+/* ── One password for company sites, only when none is saved yet ── */
+function passSection(): string {
+  if (!needsPassword(picks, facts)) return '';
+  return `<section class="pl-group pl-pass"><h2>One password for company sites<small>Asked once</small></h2>
+    <p class="pl-pass-lead">Workday and company career sites need an account for each company. Your AI makes them with your email and this password.</p>
+    <div class="pl-pass-field">
+      <label for="portal-pass">Password</label>
+      <ul class="pl-rules" id="pass-rules">${PASSWORD_RULES.map(([id, label]) => `<li data-rule="${id}">${TICK}<span>${label}</span></li>`).join('')}</ul>
+      <div class="pl-pass-in"><input class="field" type="password" id="portal-pass" name="portal-pass" autocomplete="new-password" spellcheck="false" aria-describedby="pass-rules pass-note"><button type="button" class="link" id="show-pass" aria-pressed="false">Show</button></div>
+      <p class="pl-pass-error" id="pass-error" hidden></p>
+    </div>
+    <p class="note" id="pass-note">Not the password of your email or LinkedIn. This page keeps it only until your AI saves it on your computer.</p></section>`;
+}
+function showPassword() {
+  const input = $<HTMLInputElement>('#portal-pass');
+  const b = $('#show-pass');
+  if (!input || !b) return;
+  const show = input.type === 'password';
+  input.type = show ? 'text' : 'password';
+  b.textContent = show ? 'Hide' : 'Show';
+  b.setAttribute('aria-pressed', String(show));
+}
+/** Up or down tapped: the list is drawn again, focus stays on that site's buttons, and the new place is said once. */
+function moveTapped(k: string, d: string) {
+  if (!move(k, Number(d))) return;
+  save();
+  renderPlan();
+  const keys = Object.keys(picks);
+  announce(`${itemName(k)} is now number ${keys.indexOf(k) + 1} of ${keys.length}.`);
+  const same = $<HTMLButtonElement>(`[data-move="${k}"][data-d="${d}"]`);
+  (same && !same.disabled ? same : $<HTMLButtonElement>(`[data-move="${k}"]:not([disabled])`))?.focus();
+}
+function drawRules() {
+  for (const [id, , re] of PASSWORD_RULES) $(`[data-rule="${id}"]`)?.classList.toggle('ok', re.test(password));
+  const err = $('#pass-error');
+  if (!err) return;
+  const missing = PASSWORD_RULES.filter(([, , re]) => !re.test(password)).map(([, label]) => label.toLowerCase().replace(/, like.*$/, ''));
+  const bad = passTouched && password !== '' && missing.length > 0;
+  err.hidden = !bad;
+  err.textContent = bad ? `Error: the password still needs ${missing.join(', ')}.` : '';
+  $('#portal-pass')?.setAttribute('aria-invalid', String(bad));
 }
 
 /* ── Done: the plan the AI reads back ───────────────── */
@@ -159,9 +252,11 @@ function renderDone() {
     <h1 tabindex="-1">Your plan is set</h1>
     <p class="lead">Go back to the chat in your AI app. It is reading this plan now, and then shows the check before the run starts.</p>
     <p class="pl-plan">${lines.join('')}</p>
-    <p class="lead">Want to change it? Write the new plan in the chat.</p>
+    ${needsPassword(picks, facts) ? '<p class="lead">Company sites: <b>your password is set</b>. Your AI saves it on your computer.</p>' : ''}
+    <p class="pl-change"><button type="button" class="btn quiet-btn" id="change">Change plan</button><small>You can change it until the run starts.</small></p>
     <p class="pl-readback-label">For your AI app</p>
     <pre class="pl-readback">${esc(planBlock(picks))}</pre>
+    ${needsPassword(picks, facts) ? `<pre class="vh">BEGIN NORTHLIST PASSWORD\n${esc(password)}\nEND NORTHLIST PASSWORD</pre>` : ''}
   </div>`;
   $('#main h1')?.focus();
 }
@@ -172,11 +267,6 @@ function render() {
 }
 
 /* ── Taps ───────────────────────────────────────────── */
-function orderedPicks(next: Counts): Counts {
-  // Keep the page's order, so the plan reads top to bottom.
-  const order = groupsFor(facts).flatMap((g) => g.items.map((i) => i.key));
-  return Object.fromEntries(order.filter((k) => (next[k] ?? 0) > 0).map((k) => [k, next[k]]));
-}
 function toggle(key: string) {
   if ((picks[key] ?? 0) > 0) {
     if (facts.today[key]) return; // jobs already sent today stay in the plan
@@ -184,7 +274,7 @@ function toggle(key: string) {
   } else {
     const n = firstNumber(key, picks, facts);
     if (n <= 0) return;
-    picks = orderedPicks({ ...picks, [key]: n });
+    picks = { ...picks, [key]: n }; // a new pick runs last; the run order list moves it
   }
 }
 function step(key: string, by: number) {
@@ -194,26 +284,50 @@ function step(key: string, by: number) {
   return true;
 }
 
+/** + or − tapped: the number ticks, and focus stays on that button while it can still be used. */
+function stepTapped(k: string, d: string) {
+  if (!step(k, Number(d))) return;
+  save();
+  renderPlan();
+  $(`[data-out="${k}"]`)?.classList.add('tick');
+  const again = $<HTMLButtonElement>(`.stepper button[data-k="${k}"][data-d="${d}"]`);
+  (again && !again.disabled ? again : $(`.pick[data-k="${k}"]`))?.focus();
+}
+
 function wire() {
   $('#main')!.addEventListener('click', (e) => {
     if (done) return;
     const target = e.target as HTMLElement;
     const pick = target.closest<HTMLElement>('.pick');
     const stepper = target.closest<HTMLButtonElement>('.stepper button');
+    const mover = target.closest<HTMLButtonElement>('[data-move]');
+    if (target.closest('#show-pass')) return showPassword();
+    if (mover?.dataset.move) return moveTapped(mover.dataset.move, mover.dataset.d ?? '0');
     if (pick?.dataset.k) {
       toggle(pick.dataset.k);
       save();
       renderPlan();
       $(`.pick[data-k="${pick.dataset.k}"]`)?.focus();
-    } else if (stepper?.dataset.k) {
-      const { k, d } = stepper.dataset;
-      if (!step(k, Number(d))) return;
-      save();
-      renderPlan();
-      $(`[data-out="${k}"]`)?.classList.add('tick');
-      const again = $<HTMLButtonElement>(`.stepper button[data-k="${k}"][data-d="${d}"]`);
-      (again && !again.disabled ? again : $(`.pick[data-k="${k}"]`))?.focus();
-    }
+    } else if (stepper?.dataset.k) stepTapped(stepper.dataset.k, stepper.dataset.d ?? '0');
+  });
+  $('#main')!.addEventListener('input', (e) => {
+    const t = e.target as HTMLInputElement;
+    if (t.id !== 'portal-pass') return;
+    password = t.value;
+    drawRules();
+    renderTotal();
+  });
+  $('#main')!.addEventListener('focusout', (e) => {
+    if ((e.target as HTMLElement).id !== 'portal-pass') return;
+    passTouched = true;
+    drawRules();
+  });
+  $('#main')!.addEventListener('click', (e) => {
+    if (!done || !(e.target as HTMLElement).closest('#change')) return;
+    done = false;
+    save();
+    renderPlan();
+    window.scrollTo(0, 0);
   });
   $('#reset')!.addEventListener('click', () => {
     picks = startPicks(facts);
@@ -227,6 +341,15 @@ function wire() {
     renderDone();
     window.scrollTo(0, 0);
   });
+}
+
+/** One polite status line for the page, already in the page before its text changes. */
+const status = document.createElement('p');
+status.className = 'vh';
+status.setAttribute('role', 'status');
+document.body.append(status);
+function announce(text: string) {
+  status.textContent = text;
 }
 
 /* ── Light / dark: light by default, as the setup page ── */
