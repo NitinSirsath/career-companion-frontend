@@ -109,7 +109,7 @@ export function AccountPage() {
               <ThemeSelector className="max-w-80" />
             </SettingsSection>
           )}
-          <AlertsSection />
+          <AlertsSection userId={profile.id} />
         </>
       )}
     </div>
