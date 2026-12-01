@@ -79,19 +79,46 @@ export function sendButton(r: Reply, short = false): string {
   return `<button type="button" class="sa-btn pri" data-act="send" ${off}>${label}</button>`;
 }
 
-/** "Reply with AI": the AI's choices for this mail, an optional hint and "Write with AI". */
-export function aiHelp(m: Mail, phone = false): string {
+/** A box with the app's edge light round it: warm while it needs the visitor, white while NorthList works. */
+export const lit = (tone: 'warm' | 'work', inner: string, cls = '') =>
+  `<div class="edge-light${cls ? ` ${cls}` : ''}" data-tone="${tone}" data-lit=""><span aria-hidden="true" class="edge-light-halo"></span>${inner}<span aria-hidden="true" class="edge-light-ring"></span></div>`;
+
+/**
+ * Under the empty reply, as in the app (owner, 1 Dec 2026): the AI's choices for this mail and "Tell AI
+ * what to say…", whose arrow writes. They go once the visitor types.
+ */
+export function aiStart(m: Mail, r: Reply, phone = false): string {
+  if (r.text.trim() || r.writing) return '';
   const choices = (m.choices ?? ['Say thank you', 'Ask a question'])
     .map((c, i) => `<button type="button" class="chip" data-ai="${i}">${esc(c)}</button>`)
     .join('');
-  const hint = phone ? 'Optional: what to say' : 'Optional: what to say, like &quot;I\'m free Tue after 3&quot;';
-  return `<div class="aihelp" role="group" aria-label="Reply with AI"><span class="lbl">${phone ? I('ai', 16) : ''}Reply with AI</span><div class="chips">${choices}</div>
-    <div class="hintrow"><input class="sa-hint" placeholder="${hint}" aria-label="What to say"><button type="button" class="sa-btn${phone ? ' pri' : ''}" data-ai="write">Write with AI</button></div></div>`;
+  const hint = phone ? 'Tell AI what to say…' : 'Tell AI what to say, like &quot;I\'m free Tue after 3&quot;…';
+  return `<div class="aistart" role="group" aria-label="Start with AI"><div class="chips">${choices}</div>
+    <div class="askline">${I('ai', 16, 'ic')}<input class="sa-hint" placeholder="${hint}" aria-label="Tell AI what to say"><button type="button" class="go" data-ai="write" aria-label="Write with AI">${I('arrowUp', 16)}</button></div></div>`;
+}
+
+/** Once the reply has text: Improve, with its small menu of three ways (owner, 1 Dec 2026). */
+export function improveButton(r: Reply): string {
+  if (!r.text.trim() || r.writing) return '';
+  const items = ['Improve writing', 'Make it shorter', 'Make it more formal']
+    .map((label, i) => `<button type="button" role="menuitem" data-improve="${i}">${label}</button>`)
+    .join('');
+  const menu = r.menu ? `<div class="sa-menu glass-menu improve" role="menu" aria-label="Improve">${items}</div>` : '';
+  return `<div class="sa-improve"><button type="button" class="sa-btn" data-act="improve" aria-expanded="${!!r.menu}">${I('ai', 16)} Improve</button>${menu}</div>`;
+}
+
+/** Who wrote or improved the text, with Undo until the visitor types again. */
+export function aiNote(r: Reply): string {
+  if (!r.kind || r.writing || !r.text.trim()) return '';
+  const what = r.kind === 'improve' ? 'Improved by NorthList free AI.' : 'Written by NorthList free AI from the whole conversation.';
+  const undo = r.before !== undefined ? ' <button type="button" class="undo" data-act="undo">Undo</button>' : '';
+  return `<p class="sa-ainote">${what} Check it before you send.${undo}</p>`;
 }
 
 export function replyBody(r: Reply): string {
+  const words = r.kind === 'improve' ? 'Improving your reply' : 'Writing your reply from the whole conversation';
   return r.writing
-    ? '<div class="sa-writing"><span class="shimmer">AI is writing your reply…</span></div>'
+    ? lit('work', `<div class="sa-writing"><span class="shimmer">${words}</span></div>`)
     : `<textarea class="sa-ta" placeholder="Write your reply" aria-label="Reply">${esc(r.text)}</textarea>`;
 }
 
@@ -102,9 +129,9 @@ export const TEXT_TOOLS = `<span>${I('bold', 16)}</span><span>${I('italic', 16)}
 export function replyBox(m: Mail, r: Reply): string {
   return `<div class="sa-reply">
     <div class="sa-rhead"><span class="to">To: ${esc(m.from)} &lt;${esc(m.email)}&gt;</span><button type="button" class="sa-x" data-act="cancel" aria-label="Close reply">${I('close', 16)}</button></div>
-    ${aiHelp(m)}
-    <div class="editor"><div class="tb">${TEXT_TOOLS}</div>${replyBody(r)}
-      <div class="efoot">${sendButton(r)}</div></div>
+    <div class="editor"><div class="tb">${TEXT_TOOLS}</div>${replyBody(r)}${aiStart(m, r)}
+      <div class="efoot">${improveButton(r)}${sendButton(r)}</div></div>
+    ${aiNote(r)}
   </div>`;
 }
 
@@ -129,13 +156,18 @@ function nextFoot(m: Mail): string {
   return foot;
 }
 
+/** The next step; the warm light runs round it while it needs the visitor, as in the app (30 Nov 2026). */
 export function nextCard(m: Mail): string {
   const title = m.fake ? `${I('warning', 16)} Probably a fake offer` : 'Next step';
   const due = m.due && m.state === 'OPEN' ? `<p class="sa-due">${I('calendar', 14)} ${m.due.replace(/^By /, 'Due ')}</p>` : '';
-  return `<section class="sa-card${m.fake ? ' warn' : ''}"><h4>${title}</h4>
+  const card = `<section class="sa-card${m.fake ? ' warn' : ''}"><h4>${title}</h4>
     <p class="step">${esc(m.step)}</p>${due}${m.fake ? '' : state(m)}${nextFoot(m)}
     <hr><span class="from">${I('arrowDown', 14)} From ${esc(m.from)}'s mail, ${esc(m.when)}</span></section>`;
+  return needsYou(m) ? lit('warm', card) : card;
 }
+
+/** A step that waits on the visitor: open, and not a probable fake offer. */
+export const needsYou = (m: Mail) => m.state === 'OPEN' && !m.fake && !asksNothing(m);
 
 export function appCard(m: Mail): string {
   if (!m.app) return '<section class="sa-card"><h4>Application</h4><p class="sa-meta">Not linked</p></section>';
