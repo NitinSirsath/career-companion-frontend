@@ -61,3 +61,29 @@ main.plan-main { padding-bottom: 168px; }
   .pl-actions { justify-content: space-between; }
   .pl-actions .btn { flex: 1; }
 }
+
+/* Page first, chat second (owner, 1 Dec 2026): run order, the one portal password, Change plan */
+.pl-order .rows > li { min-height: 48px; }
+.pl-n { display: inline-block; width: 22px; color: var(--faint); font-weight: 500; font-variant-numeric: tabular-nums; }
+.pl-mv { display: flex; gap: 2px; }
+.pl-mv button { width: 30px; height: 30px; border: 0; border-radius: 8px; background: none; color: var(--text); display: grid; place-items: center; }
+.pl-mv button:hover:not(:disabled) { background: var(--soft); }
+.pl-mv button:disabled { color: var(--soft-2); cursor: default; }
+.pl-mv svg { width: 14px; height: 14px; }
+.pl-pass-lead { font-size: 14px; color: var(--muted); margin: 0 0 16px; }
+.pl-pass-lead b { color: var(--text); font-weight: 500; }
+.pl-pass-field { border-top: 1px solid var(--line); padding-top: 14px; }
+.pl-pass-field > label { display: block; font-size: 14px; font-weight: 500; margin-bottom: 8px; }
+.pl-rules { list-style: none; margin: 0 0 6px; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--muted); }
+.pl-rules li { display: flex; align-items: center; gap: 6px; }
+.pl-rules svg { width: 12px; height: 12px; color: var(--soft-2); transition: color .15s; }
+.pl-rules li.ok { color: var(--text); }
+.pl-rules li.ok svg { color: var(--text); }
+.pl-pass-in { display: flex; align-items: center; gap: 12px; border-bottom: 1px solid var(--soft-2); }
+.pl-pass-in:focus-within { border-bottom-color: var(--text); }
+.pl-pass-in .field { border-bottom: 0; flex: 1; }
+.pl-pass-in:has([aria-invalid="true"]) { border-bottom-color: var(--danger); }
+.pl-pass-error { color: var(--danger); font-size: 13px; margin: 8px 0 0; }
+.pl-change { display: flex; align-items: center; gap: 14px; margin: 0 0 8px; }
+.pl-change small { color: var(--muted); font-size: 13px; }
+.btn.quiet-btn { background: var(--soft); color: var(--text); }
