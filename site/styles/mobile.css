@@ -121,6 +121,11 @@ body[data-page='mobile'] .rv { transition: opacity 560ms var(--mb-ease), transfo
 .mb-tabs span.on { flex: 1.25; background: rgb(255 255 255 / 0.1); color: #ededef; }
 /* The board's quieter screens */
 .b-h { padding: 18px 20px 8px; font-size: 15px; font-weight: 600; }
+/* The warm light takes the box's place and margin (site/mobile/film.ts) */
+.edge-light.f-step { margin: 18px 16px 0; border-radius: 16px; }
+.edge-light.f-step > .d-step { margin: 0; }
+.edge-light.f-tile { margin: 0 16px 8px; border-radius: 14px; }
+.edge-light.f-tile > .b-tile { margin: 0; }
 .b-tile { display: flex; justify-content: space-between; align-items: center; margin: 0 16px 8px; padding: 14px 16px; border-radius: 14px; background: #1d1d20; }
 .b-tile span { display: inline-flex; align-items: center; gap: 8px; }
 .b-tile b { font-size: 26px; font-weight: 500; }
@@ -158,12 +163,26 @@ body[data-page='mobile'] .rv { transition: opacity 560ms var(--mb-ease), transfo
 .r-head .send { height: 32px; padding: 0 14px; display: grid; place-items: center; border-radius: 16px; background: #2e2e33; color: #8b8b94; font-weight: 600; }
 .r-to { padding: 12px 0; border-bottom: 1px solid #2a2a2e; color: #8b8b94; }
 .r-to b { font-weight: 500; color: #ededef; }
-.r-ai { display: flex; align-items: center; gap: 6px; margin-top: 14px; font-size: 13px; color: #8b8b94; }
-.r-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
-.r-chips .chip { height: 34px; padding: 0 14px; display: inline-flex; align-items: center; border-radius: 17px; border: 1px solid #2e2e33; font-size: 14px; color: #a1a1aa; }
-.r-chips .chip.pick { background: #ededef; border-color: #ededef; color: #111113; }
-.r-text { margin-top: 18px; font-size: 16px; line-height: 24px; }
-.r-text .ty:first-child { margin-bottom: 12px; }
+/* The reply as the app writes it now (owner, 1 Dec 2026): three layers in one place, the empty reply with the
+   AI's start, the locked box while it writes, the draft with its note. The end of the shot is the base. */
+.r-body { display: grid; margin-top: 14px; }
+.r-body > * { grid-area: 1 / 1; align-self: start; }
+.r-empty, .r-writing { opacity: 0; }
+.r-ph { min-height: 92px; font-size: 16px; color: #6b6b73; }
+.r-chips { display: flex; gap: 8px; margin: 0 -18px; padding: 0 18px; overflow: hidden; -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
+.r-chips .chip { flex: none; height: 40px; padding: 0 16px; display: inline-flex; align-items: center; border-radius: 20px; background: #2a2a2f; font-size: 15px; color: #ededef; white-space: nowrap; }
+.r-chips .chip.pick { background: #ededef; color: #111113; }
+.r-ask { position: relative; display: flex; align-items: center; gap: 10px; height: 46px; margin-top: 10px; padding: 0 6px 0 14px; border-radius: 16px; background: #2a2a2f; font-size: 16px; color: #6b6b73; }
+.r-ask svg { color: #8b8b94; }
+.r-ask .go { display: grid; place-items: center; width: 34px; height: 34px; margin-left: auto; border-radius: 50%; background: #3a3a40; }
+.edge-light.r-writing { border-radius: 14px; }
+.r-wbox { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; min-height: 128px; padding: 12px 14px; border-radius: 14px; border: 1px solid #2e2e33; background: #232327; font-size: 15px; line-height: 22px; }
+.r-wbox .m { color: #8b8b94; }
+.r-wbox .stop { flex: none; height: 30px; padding: 0 12px; display: grid; place-items: center; border-radius: 15px; background: #2e2e33; font-size: 13px; font-weight: 600; }
+.r-text { display: grid; gap: 12px; font-size: 16px; line-height: 24px; }
+.r-note { margin-top: 16px; font-size: 13px; line-height: 19px; color: #8b8b94; }
+.r-note b { margin-left: 4px; font-weight: 600; color: #ededef; }
+.mb-shot-mail .r-head .send { background: #ededef; color: #111113; }
 /* Shot 4: sent, done */
 .toast { position: absolute; z-index: 3; top: 60px; left: 50%; translate: -50% 0; display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px; border-radius: 20px; background: #2a2a2f; font-size: 14px; white-space: nowrap; opacity: 0; }
 .swap { position: relative; }
@@ -186,8 +205,8 @@ html.no-motion .mb-scr .swap .was, html.no-motion .mb-scr .state .was { display:
   /* A different move per shot: push in, pan, crane down with a push along the reply, a slow pull back from the done step */
   .mb-shot-alert[data-on] .mb-move { animation: mb-move-a 4000ms cubic-bezier(0.33, 0, 0.2, 1) both; }
   .mb-shot-inbox[data-on] .mb-move { animation: mb-move-b 4000ms linear both; }
-  .mb-shot-mail[data-on] .mb-move { animation: mb-move-c 4000ms cubic-bezier(0.45, 0, 0.25, 1) both; }
-  .mb-shot-mail[data-on] .mb-tilt { animation: mb-crane 4000ms cubic-bezier(0.45, 0, 0.25, 1) both; }
+  .mb-shot-mail[data-on] .mb-move { animation: mb-move-c 6000ms cubic-bezier(0.45, 0, 0.25, 1) both; }
+  .mb-shot-mail[data-on] .mb-tilt { animation: mb-crane 6000ms cubic-bezier(0.45, 0, 0.25, 1) both; }
   /* The finish (owner, 21 Nov 2026: "simple zoom in or zoom out"): one slow pull back from the done step, no turn or tilt; then the story fades out and the next loop fades back in */
   .mb-shot-done[data-on] .mb-move { animation: mb-move-d 4000ms cubic-bezier(0.37, 0, 0.63, 1) both; }
   .mb-shot-done[data-on] { animation: mb-fade-end 4000ms linear both; }
@@ -199,8 +218,14 @@ html.no-motion .mb-scr .swap .was, html.no-motion .mb-scr .state .was { display:
   .mb-shot-inbox[data-on] .story .m-row.new { animation: mb-reveal 670ms cubic-bezier(0.23, 1, 0.32, 1) 800ms both; }
   .mb-shot-mail[data-on] .mb-scrim { animation: mb-reveal 300ms ease-out 500ms both; }
   .mb-shot-mail[data-on] .r-sheet { animation: mb-rise 600ms cubic-bezier(0.23, 1, 0.32, 1) 500ms both; }
-  .mb-shot-mail[data-on] .chip.pick { animation: mb-pick 200ms ease-out 1300ms both; }
-  .mb-shot-mail[data-on] .ty { animation: mb-type 400ms steps(20) calc(1200ms + var(--n) * 300ms) both; }
+  /* The reply (6 s): empty with the AI's start, a choice is tapped, the box locks and glows while the AI
+     writes, the draft comes in paragraph by paragraph with its note, Send lights up and is tapped */
+  .mb-shot-mail[data-on] .r-empty { animation: mb-hold-out 2000ms linear both; }
+  .mb-shot-mail[data-on] .chip.pick { animation: mb-pick 260ms ease-out 1650ms both, mb-press 300ms ease-out 1650ms; }
+  .mb-shot-mail[data-on] .r-writing { animation: mb-flash 1700ms linear 1950ms both; }
+  .mb-shot-mail[data-on] .ty { animation: mb-blur-in 600ms cubic-bezier(0.23, 1, 0.32, 1) calc(3650ms + var(--n) * 160ms) both; }
+  .mb-shot-mail[data-on] .r-note { animation: mb-reveal 400ms ease-out 4450ms both; }
+  .mb-shot-mail[data-on] .r-head .send { animation: mb-send-on 300ms ease-out 4450ms both, mb-press 300ms ease-out 5300ms; }
   .mb-shot-done[data-on] .toast { animation: mb-toast 1400ms ease-out 200ms both; }
   .mb-shot-done[data-on] .state .was { display: inline-flex; animation: mb-out 150ms ease-out 1500ms both; }
   .mb-shot-done[data-on] .state .now { animation: mb-reveal 300ms cubic-bezier(0.23, 1, 0.32, 1) 1500ms both; }
@@ -225,8 +250,11 @@ html.no-motion .mb-scr .swap .was, html.no-motion .mb-scr .state .was { display:
 @keyframes mb-reveal { from { opacity: 0; } }
 @keyframes mb-out { to { opacity: 0; } }
 @keyframes mb-rise { from { transform: translateY(100%); } }
-@keyframes mb-pick { from { background: transparent; border-color: #2e2e33; color: #a1a1aa; } }
-@keyframes mb-type { from { clip-path: inset(0 100% 0 0); } }
+@keyframes mb-pick { from { background: #2a2a2f; color: #ededef; } }
+@keyframes mb-press { 40% { transform: scale(0.94); } }
+@keyframes mb-hold-out { 0%, 90% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes mb-flash { 0% { opacity: 0; } 12%, 88% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes mb-send-on { from { background: #2e2e33; color: #8b8b94; } }
 @keyframes mb-toast { 0% { opacity: 0; transform: translateY(-8px); } 15%, 75% { opacity: 1; transform: none; } 100% { opacity: 0; } }
 /* The new mail pushes in from above the list: the list starts one row up, the new row sits in the gap */
 .m-rows { position: relative; }
