@@ -1,4 +1,4 @@
-import { differenceInCalendarDays, format, isToday, isTomorrow, isYesterday } from 'date-fns';
+import { differenceInCalendarDays, format } from 'date-fns';
 import type { ConversationDetail, ConversationRequest } from '../contracts/conversation';
 import { askingMessageId } from './mailThread';
 import { CLOSED_REASON_LABEL, fakeOfferStep, mailDate, parseSender, requestPastDue } from './mails';
@@ -60,10 +60,12 @@ export const possessive = (name: string) => (/s$/i.test(name) ? `${name}’` : `
 /** "today", "tomorrow", "Wed" within the week, else "Dec 9"; with the time when it has one. */
 function dueWhen(at: Date, withTime: boolean, long: boolean, now: Date): string {
   const time = withTime ? `, ${format(at, 'h:mm a')}` : '';
-  if (isToday(at)) return `today${time}`;
-  if (isTomorrow(at)) return `tomorrow${time}`;
-  if (isYesterday(at)) return `yesterday${time}`;
-  const days = Math.abs(differenceInCalendarDays(at, now));
+  // Counted from `now`, not the clock: a test's fixed moment gives the same words on any day.
+  const offset = differenceInCalendarDays(at, now);
+  if (offset === 0) return `today${time}`;
+  if (offset === 1) return `tomorrow${time}`;
+  if (offset === -1) return `yesterday${time}`;
+  const days = Math.abs(offset);
   if (long) return `${format(at, 'EEE, MMM d')}${time}`;
   return `${format(at, days < 7 ? 'EEE' : 'MMM d')}${time}`;
 }
