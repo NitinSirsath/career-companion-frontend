@@ -13,12 +13,12 @@ function problemText(error: unknown) {
 }
 
 /** The state of this device, read from the browser; undefined while it is read. */
-function useAlertState(publicKey: string | null) {
+function useAlertState(publicKey: string | null, userId: string) {
   const [state, setState] = useState<AlertState | undefined>(undefined);
   useEffect(() => {
     if (!publicKey) return;
     let current = true;
-    void alertState(publicKey)
+    void alertState(publicKey, userId)
       .catch((): AlertState => 'unsupported')
       .then((found) => {
         if (current) setState(found);
@@ -26,19 +26,19 @@ function useAlertState(publicKey: string | null) {
     return () => {
       current = false;
     };
-  }, [publicKey]);
+  }, [publicKey, userId]);
   return [state, setState] as const;
 }
 
 /**
- * Alerts on this device: whether they are on, and the way to turn them on or off. `state` is
- * undefined while it is read, and while the server has no alert keys (alerts are then hidden).
- * Used by the Account page and by the phone's Settings tab.
+ * Alerts on this device for the signed-in user `userId`: whether they are on, and the way to turn
+ * them on or off. `state` is undefined while it is read, and while the server has no alert keys
+ * (alerts are then hidden). Used by the Account page, the phone's Settings tab and the first run.
  */
-export function useAlertSwitch() {
+export function useAlertSwitch(userId: string) {
   const key = useAlertKey();
   const publicKey = key.data?.available ? key.data.publicKey : null;
-  const [state, setState] = useAlertState(publicKey);
+  const [state, setState] = useAlertState(publicKey, userId);
   const [busy, setBusy] = useState(false);
   const [firstAlertSent, setFirstAlertSent] = useState<boolean | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -60,7 +60,7 @@ export function useAlertSwitch() {
     act(async () => {
       if (!publicKey) return;
       try {
-        const result = await turnOnHere(publicKey);
+        const result = await turnOnHere(publicKey, userId);
         setState(result.state);
         setFirstAlertSent(result.state === 'on' ? result.firstAlertSent : null);
       } catch (error) {
@@ -69,13 +69,13 @@ export function useAlertSwitch() {
     });
   const turnOff = () =>
     act(async () => {
-      try {
-        await turnOffHere();
-        setState('off');
-        setFirstAlertSent(null);
-      } catch {
-        setProblem('Alerts could not be turned off. Try again.');
-      }
+      if (!publicKey) return;
+      // The browser drops its address even when the server call fails, so what is left is read.
+      await turnOffHere().catch(() => undefined);
+      const left = await alertState(publicKey, userId).catch((): AlertState => 'on');
+      setState(left);
+      setFirstAlertSent(null);
+      if (left === 'on') setProblem('Alerts could not be turned off. Try again.');
     });
   return { state: publicKey ? state : undefined, busy, firstAlertSent, problem, turnOn, turnOff };
 }
