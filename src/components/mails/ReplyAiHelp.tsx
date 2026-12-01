@@ -1,19 +1,18 @@
-import { useEffect, useEffectEvent, useId, useRef, useState, type RefObject } from 'react';
+import { useId, useState } from 'react';
 import { Link } from '@tanstack/react-router';
-import { useQuery } from '@tanstack/react-query';
+import { Menu } from '@base-ui/react/menu';
 import { ArrowUpIcon, ChevronDownIcon } from 'lucide-react';
-import { api } from '../../api/client';
-import { useWriteReplyDraft } from '../../api/conversations';
-import type { ReplyDraftResponse } from '../../contracts/conversation';
-import { draftProblem, type DraftProblem } from '../../lib/replyDraft';
-import { useIsPhone } from '../layout/useIsPhone';
+import type { ReplyDraftRequest } from '../../contracts/conversation';
+import { IMPROVE_CHOICES, type DraftProblem } from '../../lib/replyDraft';
+import { cn } from '../../lib/utils';
 import { AiIcon } from '../ui/ai-icon';
 import { Button } from '../ui/button';
 import { EdgeLight } from '../ui/edge-light';
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
 import { InlineNotification } from '../ui/notification';
-import { isOfflineError } from '../../lib/offline';
+import { ITEM_CLASS, POPUP_CLASS } from '../ui/select';
+import type { DraftKind } from './useAiDraft';
 
 /** What the reply box needs to offer AI help: the conversation and its newest mail's choices. */
 export interface ReplyAi {
@@ -22,19 +21,21 @@ export interface ReplyAi {
   choices: string[];
   /** The model that reads this conversation, in words, for "Writing…"; null when unknown. */
   model: string | null;
-  /**
-   * Set when the reply opens from the phone's "AI reply" sheet (owner, 12 Nov 2026): write at once
-   * from this choice, or with no choice put the cursor in the hint. `onStarted` clears it.
-   */
-  start?: { choice: string | null } | null;
-  onStarted?: () => void;
 }
 
 /**
- * While the AI writes: the box is locked and says so, in the app's grey AI look, with the soft
- * white light running round it until the draft is in (owner, 30 Nov 2026).
+ * While the AI writes or improves: the box is locked and says so, in the app's grey AI look, with
+ * the soft white light running round it until the text is in (owner, 30 Nov 2026).
  */
-export function WritingDraft({ model, onStop }: { model: string | null; onStop: () => void }) {
+export function WritingDraft({
+  model,
+  kind,
+  onStop,
+}: {
+  model: string | null;
+  kind: DraftKind;
+  onStop: () => void;
+}) {
   return (
     <EdgeLight tone="work" on className="rounded-lg">
       <div
@@ -43,7 +44,11 @@ export function WritingDraft({ model, onStop }: { model: string | null; onStop: 
       >
         <span className="flex flex-wrap items-center gap-1.5">
           <span className="text-text-secondary">{model ?? 'AI'} ·</span>
-          <span className="ai-shimmer">Writing your reply from the whole conversation</span>
+          <span className="ai-shimmer">
+            {kind === 'improve'
+              ? 'Improving your reply'
+              : 'Writing your reply from the whole conversation'}
+          </span>
         </span>
         <Button type="button" size="sm" variant="secondary" onClick={onStop}>
           Stop
@@ -53,8 +58,8 @@ export function WritingDraft({ model, onStop }: { model: string | null; onStop: 
   );
 }
 
-/** Why the last "Write with AI" did not work, and where to fix it. */
-function ProblemLine({ problem }: { problem: DraftProblem }) {
+/** Why the last AI call did not work, and where to fix it. */
+export function ProblemLine({ problem }: { problem: DraftProblem }) {
   return (
     <InlineNotification kind="warning">
       {problem.text}{' '}
@@ -67,123 +72,26 @@ function ProblemLine({ problem }: { problem: DraftProblem }) {
   );
 }
 
-/**
- * The optional one-line hint and "Write with AI". Enter in the hint writes too. On a phone the hint
- * takes the whole width, with a small arrow inside it to write (owner, 15 Nov 2026).
- */
-function HintRow({
-  hint,
-  onHint,
-  writing,
-  onWrite,
-  field,
-}: {
-  hint: string;
-  onHint: (hint: string) => void;
-  writing: boolean;
-  onWrite: () => void;
-  field: RefObject<HTMLInputElement | null>;
-}) {
-  const hintId = useId();
-  const phone = useIsPhone();
-  const onKeyDown = (event: React.KeyboardEvent) => {
-    if (event.key !== 'Enter') return;
-    event.preventDefault();
-    onWrite();
-  };
-  if (phone)
-    return (
-      <div className="relative">
-        <Label htmlFor={hintId} className="sr-only">
-          What the AI should say (optional)
-        </Label>
-        <Input
-          ref={field}
-          id={hintId}
-          value={hint}
-          maxLength={200}
-          disabled={writing}
-          placeholder="Optional: what to say"
-          className="h-11 bg-surface-raised pr-12 pl-4 text-base"
-          onChange={(event) => onHint(event.target.value)}
-          onKeyDown={onKeyDown}
-        />
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          aria-label="Write with AI"
-          disabled={writing}
-          onClick={onWrite}
-          className="absolute top-0 right-0 size-11 hover:bg-transparent disabled:bg-transparent"
-        >
-          <span className="flex size-8 items-center justify-center rounded-full bg-action-primary text-on-accent">
-            <ArrowUpIcon size={18} strokeWidth={2.4} aria-hidden="true" />
-          </span>
-        </Button>
-      </div>
-    );
-  return (
-    <div className="flex gap-2">
-      <Label htmlFor={hintId} className="sr-only">
-        What the AI should say (optional)
-      </Label>
-      <Input
-        ref={field}
-        id={hintId}
-        value={hint}
-        maxLength={200}
-        disabled={writing}
-        placeholder={`Optional: what to say, like "I'm free Tue after 3"`}
-        className="h-8 min-w-0 flex-1 text-sm"
-        onChange={(event) => onHint(event.target.value)}
-        onKeyDown={onKeyDown}
-      />
-      <Button type="button" size="sm" variant="secondary" disabled={writing} onClick={onWrite}>
-        Write with AI
-      </Button>
-    </div>
-  );
-}
-
-/**
- * Opened from the phone's "AI reply" sheet: runs `begin` once with the chosen reply (or none, to
- * ask for a hint), then clears the start.
- */
-function useAiStart(ai: ReplyAi, begin: (choice: string | null) => void) {
-  const run = useEffectEvent((choice: string | null) => {
-    ai.onStarted?.();
-    begin(choice);
-  });
-  const start = ai.start;
-  useEffect(() => {
-    if (start) run(start.choice);
-  }, [start]);
-}
-
 /** The newest mail's reply choices, one button each; on a phone side by side in one row to swipe. */
 function ChoiceButtons({
   choices,
-  writing,
   onPick,
 }: {
   choices: string[];
-  writing: boolean;
   onPick: (choice: string) => void;
 }) {
   if (!choices.length) return null;
   return (
     // Phones: the row runs to the box's edges and fades at the right, so more to swipe shows.
-    <div className="flex flex-wrap gap-2 max-md:-mx-3 max-md:flex-nowrap max-md:overflow-x-auto max-md:px-3 max-md:[mask-image:linear-gradient(to_right,#000_calc(100%-28px),transparent)] max-md:[scrollbar-width:none]">
+    <div className="flex flex-wrap gap-2 max-md:-mx-4 max-md:flex-nowrap max-md:overflow-x-auto max-md:px-4 max-md:[mask-image:linear-gradient(to_right,#000_calc(100%-28px),transparent)] max-md:[scrollbar-width:none]">
       {choices.map((choice) => (
         <Button
           key={choice}
           type="button"
           size="sm"
           variant="secondary"
-          disabled={writing}
           onClick={() => onPick(choice)}
-          className="max-md:h-11 max-md:border-transparent max-md:bg-surface-raised max-md:px-4 max-md:text-[15px]"
+          className="shrink-0 rounded-full max-md:h-10 max-md:border-transparent max-md:bg-surface-raised max-md:px-4 max-md:text-[15px]"
         >
           {choice}
         </Button>
@@ -192,123 +100,180 @@ function ChoiceButtons({
   );
 }
 
-/**
- * Phones, while the user types the reply: the AI help as one row. A tap opens it again, with the
- * cursor in the hint (owner, 15 Nov 2026).
- */
-function AiRow({
-  label,
-  onOpen,
+/** "Tell AI what to say…": an optional line for the AI, written with the arrow or Enter. */
+function AskLine({
+  phone,
   hint,
+  onHint,
+  onFocus,
+  onWrite,
 }: {
-  label: string;
-  onOpen?: () => void;
-  hint: RefObject<HTMLInputElement | null>;
+  phone: boolean;
+  hint: string;
+  onHint: (hint: string) => void;
+  onFocus: (focused: boolean) => void;
+  onWrite: () => void;
 }) {
+  const id = useId();
+  const typed = !!hint.trim();
   return (
-    <button
-      type="button"
-      aria-expanded={false}
-      // The reply keeps the focus until the hint takes it, so the keyboard stays up.
-      onMouseDown={(event) => event.preventDefault()}
-      onClick={() => {
-        onOpen?.();
-        hint.current?.focus();
-      }}
-      className="flex h-11 w-full cursor-pointer items-center gap-2 rounded-2xl bg-layer-accent pr-3.5 pl-3 text-left text-[15px] font-semibold text-text-secondary"
-    >
-      <AiIcon size={18} aria-hidden="true" />
-      <span className="min-w-0 flex-1">{label}</span>
-      <ChevronDownIcon size={18} aria-hidden="true" />
-    </button>
+    <div className="relative">
+      <Label htmlFor={id} className="sr-only">
+        Tell AI what to say (optional)
+      </Label>
+      <AiIcon
+        size={16}
+        aria-hidden="true"
+        className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-text-secondary"
+      />
+      <Input
+        id={id}
+        value={hint}
+        maxLength={200}
+        placeholder={
+          phone ? 'Tell AI what to say…' : 'Tell AI what to say, like "I\'m free Tue after 3"…'
+        }
+        className={cn(
+          'pl-9',
+          phone
+            ? 'h-11 rounded-2xl bg-surface-raised pr-12 text-base'
+            : 'h-9 rounded-lg pr-10 text-sm',
+        )}
+        onChange={(event) => onHint(event.target.value)}
+        onFocus={() => onFocus(true)}
+        onBlur={() => onFocus(false)}
+        onKeyDown={(event) => {
+          if (event.key !== 'Enter') return;
+          event.preventDefault();
+          onWrite();
+        }}
+      />
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon"
+        aria-label="Write with AI"
+        onClick={onWrite}
+        className={cn('absolute top-0 right-0 hover:bg-transparent', phone ? 'size-11' : 'size-9')}
+      >
+        <span
+          className={cn(
+            'flex items-center justify-center rounded-full transition-colors duration-150',
+            phone ? 'size-8' : 'size-7',
+            typed ? 'bg-action-primary text-on-accent' : 'bg-layer-hover text-text-secondary',
+          )}
+        >
+          <ArrowUpIcon size={phone ? 18 : 16} strokeWidth={2.4} aria-hidden="true" />
+        </span>
+      </Button>
+    </div>
   );
 }
 
 /**
- * "Reply with AI" above the reply text (owner, 24 Oct 2026): the newest mail's reply choices, and
- * "Write with AI" with an optional one-line hint. One AI call per click; the draft goes into the
- * box for the user to edit and send, and nothing is sent by itself. With no AI set up, one line
- * says where to choose it.
+ * Under the empty reply (owner, 1 Dec 2026, `REPLY-MERGE-mock/`): the AI's reply choices and "Tell
+ * AI what to say…". They go away once the user starts typing. On a phone the choices step aside
+ * while the line is in use, so it has room. With no AI set up, one line says where to choose it.
  */
-export function ReplyAiHelp({
+export function AiStart({
   ai,
-  writing,
-  onWriting,
-  onDraft,
-  compact = false,
-  onOpen,
+  notSetUp,
+  phone,
+  onAsk,
 }: {
   ai: ReplyAi;
-  writing: boolean;
-  onWriting: (writing: boolean) => void;
-  onDraft: (draft: ReplyDraftResponse) => void;
-  /** Phones, while the user types the reply: one row. */
-  compact?: boolean;
-  /** The one row was tapped: the box opens at once, before the hint takes the focus. */
-  onOpen?: () => void;
+  notSetUp: boolean;
+  phone: boolean;
+  onAsk: (body: ReplyDraftRequest) => void;
 }) {
   const [hint, setHint] = useState('');
-  const field = useRef<HTMLInputElement>(null);
-  const write = useWriteReplyDraft(ai.conversationKey);
-  const settings = useQuery({
-    queryKey: ['aiSettings'],
-    queryFn: ({ signal }) => api.getAISettings({ signal }),
-  });
-  const notSetUp = settings.data?.access.state === 'NOT_SET_UP';
-  const ask = (body: { choice?: string; hint?: string }) => {
-    onWriting(true);
-    write.mutate(body, {
-      onSuccess: (draft) => onDraft(draft),
-      onSettled: () => onWriting(false),
-    });
-  };
-  useAiStart(ai, (choice) => {
-    if (notSetUp) return;
-    if (choice) ask({ choice });
-    else field.current?.focus();
-  });
+  const [hintFocus, setHintFocus] = useState(false);
   if (notSetUp)
     return (
-      <p className="text-xs text-text-secondary">
-        Set up AI to get reply choices and drafts.{' '}
+      <p className={cn('pb-2 text-xs text-text-secondary', !phone && 'px-4')}>
+        Set up AI to get help writing.{' '}
         <Link to="/ai" className="text-link">
           Choose how mails are read
         </Link>
       </p>
     );
-  const label = ai.choices.length ? 'Reply with AI' : 'Let the AI write it';
-  if (compact && !writing) return <AiRow label={label} onOpen={onOpen} hint={field} />;
-  // Offline the toast says that nothing was written.
-  const problem =
-    write.isError && !writing && !isOfflineError(write.error) ? draftProblem(write.error) : null;
   const withHint = (body: { choice?: string }) => ({
     ...body,
     ...(hint.trim() ? { hint: hint.trim() } : {}),
   });
+  const hideChoices = phone && (hintFocus || !!hint.trim());
   return (
-    // Phones: one soft grey box inside the reply sheet (owner, 13 Nov 2026).
     <div
-      className="flex flex-col gap-2 max-md:gap-2.5 max-md:rounded-2xl max-md:bg-layer-accent max-md:p-3"
-      aria-label="Reply with AI"
       role="group"
+      aria-label="Start with AI"
+      className={cn('flex flex-col gap-2', phone ? 'pb-2' : 'px-4 pb-3')}
     >
-      {problem && <ProblemLine problem={problem} />}
-      <span className="flex items-center gap-1.5 text-xs text-text-secondary max-md:text-[13px] max-md:font-semibold">
-        <AiIcon size={16} aria-hidden="true" className="hidden max-md:block" />
-        {label}
-      </span>
-      <ChoiceButtons
-        choices={ai.choices}
-        writing={writing}
-        onPick={(choice) => ask(withHint({ choice }))}
-      />
-      <HintRow
+      {!hideChoices && (
+        <ChoiceButtons choices={ai.choices} onPick={(choice) => onAsk(withHint({ choice }))} />
+      )}
+      <AskLine
+        phone={phone}
         hint={hint}
         onHint={setHint}
-        writing={writing}
-        onWrite={() => ask(withHint({}))}
-        field={field}
+        onFocus={setHintFocus}
+        onWrite={() => onAsk(withHint({}))}
       />
     </div>
+  );
+}
+
+/**
+ * "Improve" once the reply has text (owner, 1 Dec 2026): a small menu that grows from its button,
+ * with three ways to rewrite the user's reply. On a phone it ends the tool bar above the keyboard;
+ * on a laptop it sits before Send.
+ */
+export function ImproveMenu({
+  phone,
+  onPick,
+}: {
+  phone: boolean;
+  onPick: (how: (typeof IMPROVE_CHOICES)[number]['how']) => void;
+}) {
+  return (
+    <Menu.Root>
+      <Menu.Trigger
+        className={cn(
+          'flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full font-semibold text-text-primary transition-colors duration-70 ease-standard',
+          phone
+            ? 'h-[34px] bg-[var(--glass-pill)] px-3 text-[14px]'
+            : 'h-8 border border-border-default bg-layer px-3 text-sm hover:bg-layer-hover data-popup-open:bg-layer-hover',
+        )}
+      >
+        <AiIcon size={phone ? 15 : 16} aria-hidden="true" />
+        Improve
+        {!phone && <ChevronDownIcon size={14} aria-hidden="true" className="text-text-secondary" />}
+      </Menu.Trigger>
+      <Menu.Portal>
+        <Menu.Positioner side="top" align="end" sideOffset={8} className="z-50 outline-none">
+          <Menu.Popup
+            className={cn(POPUP_CLASS, phone ? 'phone-type min-w-60 rounded-[18px]' : 'min-w-52')}
+          >
+            {IMPROVE_CHOICES.map((choice) => (
+              <Menu.Item
+                key={choice.how}
+                onClick={() => onPick(choice.how)}
+                className={cn(
+                  ITEM_CLASS,
+                  'flex-col items-start justify-center gap-0',
+                  phone && 'min-h-11 text-[17px]',
+                )}
+              >
+                {choice.label}
+                {choice.note && (
+                  <span className={cn('text-text-secondary', phone ? 'text-[13px]' : 'text-xs')}>
+                    {choice.note}
+                  </span>
+                )}
+              </Menu.Item>
+            ))}
+          </Menu.Popup>
+        </Menu.Positioner>
+      </Menu.Portal>
+    </Menu.Root>
   );
 }
