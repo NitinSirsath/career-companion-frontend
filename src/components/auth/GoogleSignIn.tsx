@@ -35,7 +35,7 @@ const LOOKS = {
     hint: 'text-xs',
     words: 'New here? Continuing with Google creates your account.',
     unverified:
-      'NorthList is in early beta and not yet verified by Google. On that screen, choose Advanced, then continue to NorthList.',
+      "NorthList is in beta and still in Google's security review for Gmail apps, so places are limited to 40 for now. On Google's screen, choose Advanced, then continue to NorthList.",
   },
   // Phones (owner, 15 Nov 2026, approved mock `SIGNIN-PHONE-mock/`): a shorter hint under the button.
   phone: {
@@ -43,7 +43,8 @@ const LOOKS = {
     icon: 'size-5',
     hint: 'text-[13px] leading-[18px]',
     words: 'New here? This creates your account.',
-    unverified: 'NorthList is in early beta. Tap Advanced, then continue to NorthList.',
+    unverified:
+      "In beta and still in Google's security review, so places are limited to 40. Tap Advanced, then continue.",
   },
 } as const;
 
