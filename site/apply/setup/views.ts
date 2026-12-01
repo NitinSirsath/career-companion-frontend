@@ -324,10 +324,13 @@ function jobsView(S: State): View {
     title: 'Which jobs should it apply to?',
     sub: 'Suggested from your resume. Pick one or more.',
     blocked: !S.titles.length,
-    body: `${q('Job titles', `${opts(titles.map((t) => opt({ type: 'checkbox', name: 'title', value: t, on: S.titles.includes(t) })).join(''))}${addBox('title', 'Add a job title')}`, 'one or more')}
-      ${q('Companies to skip', `${current}${others}${addBox('skip', 'Another company to skip')}`, 'optional')}`,
+    body: \`\${q('Job titles', \`\${opts(titles.map((t) => opt({ type: 'checkbox', name: 'title', value: t, on: S.titles.includes(t) })).join(''))}\${addBox('title', 'Add a job title')}\`, 'one or more')}
+      \${q('Companies to skip', \`\${current}\${others}\${addBox('skip', 'Another company to skip')}\`, 'optional')}
+      \${careerQ(S)}\`,
   };
 }
+
+
 
 /* ── 8 NorthList: a working picture of the app, not a list of claims ── */
 const northListView = (): View => ({
@@ -363,6 +366,7 @@ function doneView(S: State): View {
 
 /** The screen for the current step. */
 export function view(S: State, demo: boolean): View {
+  if (S.finish.length) return S.step >= DONE ? finishDoneView(S) : finishView(S);
   const views = [() => resumeView(S, demo), () => aboutView(S), () => skillsView(S), () => payView(S), () => whereView(S), () => permissionView(S), () => detailsView(S), () => jobsView(S), northListView, () => doneView(S)];
   return views[Math.min(S.step, DONE)]();
 }
