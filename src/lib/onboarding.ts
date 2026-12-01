@@ -109,7 +109,7 @@ export const TOUR = [
   {
     key: 'reply',
     title: 'Reply with AI',
-    text: 'Write the answer in the app. The AI drafts it from the mail; you send.',
+    text: 'Write it in the app, or let the AI draft or improve it. You send.',
     tint: 'peach',
   },
 ] as const;
