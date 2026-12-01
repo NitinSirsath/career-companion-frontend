@@ -170,8 +170,9 @@ export function answersBlock(waiting: Waiting[], answers: Record<string, Answer>
 }
 
 /** Where this run's answers are kept in the browser: the same questions find their answers again. */
+export const STORAGE_PREFIX = 'nl-apply-run:';
 export const storageKey = (run: Run) =>
-  `nl-apply-run:${run.date}:${run.waiting.map((w) => `${w.company}|${w.question}`).join('~')}`;
+  `${STORAGE_PREFIX}${run.date}:${run.waiting.map((w) => `${w.company}|${w.question}`).join('~')}`;
 
 export const SAMPLE: Run = {
   mode: 'report',
