@@ -218,6 +218,44 @@ describe('home and navigation', () => {
   });
 });
 
+describe('alerts close when their page opens', () => {
+  const shown = (tag: string) => ({ tag, close: vi.fn() });
+  let alerts: ReturnType<typeof shown>[];
+  let getNotifications: ReturnType<typeof vi.fn>;
+
+  // A browser with alerts, its service worker showing `alerts`.
+  beforeEach(() => {
+    alerts = [shown('needs-action'), shown('mail-thread-1'), shown('mail-thread-2')];
+    getNotifications = vi.fn(async ({ tag }: { tag: string }) =>
+      alerts.filter((alert) => alert.tag === tag),
+    );
+    Object.defineProperty(navigator, 'serviceWorker', {
+      configurable: true,
+      value: { getRegistration: async () => ({ getNotifications }) },
+    });
+    vi.stubGlobal('PushManager', function PushManager() {});
+    vi.stubGlobal('Notification', { permission: 'granted' });
+  });
+  afterEach(() => {
+    delete (navigator as { serviceWorker?: unknown }).serviceWorker;
+    vi.unstubAllGlobals();
+  });
+
+  it('the Mails page closes "3 mails need you"', async () => {
+    show('/mails');
+    await waitFor(() => expect(alerts[0].close).toHaveBeenCalled());
+    expect(getNotifications).toHaveBeenCalledWith({ tag: 'needs-action' });
+    expect(alerts[1].close).not.toHaveBeenCalled();
+  });
+
+  it("a mail's page closes the alert about that mail only", async () => {
+    show('/mails/thread-1');
+    await waitFor(() => expect(alerts[1].close).toHaveBeenCalled());
+    expect(alerts[0].close).not.toHaveBeenCalled();
+    expect(alerts[2].close).not.toHaveBeenCalled();
+  });
+});
+
 describe('Job mails tab', () => {
   it('shows a new job mail with its action and a one-click Create application', async () => {
     show();
