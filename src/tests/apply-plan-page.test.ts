@@ -255,6 +255,12 @@ describe('page first, chat second', () => {
 });
 
 describe('the pages', () => {
+  it('tells the user to type done in the chat once the plan is set', () => {
+    const page = site('apply/plan/plan.ts');
+    expect(page).toContain('Go back to the chat in your AI app and type <b>done</b>.');
+    expect(page).not.toContain('It is reading this plan now');
+  });
+
   it('builds the plan page with the site and keeps it out of search', () => {
     expect(site('../vite.site.config.ts')).toContain("'apply/plan/index'");
     const html = site('apply/plan/index.html');

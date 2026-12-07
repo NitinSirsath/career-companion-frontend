@@ -69,8 +69,10 @@ function keep() {
 function heading(r: Run): [string, string] {
   const jobs = jobsOf(r.waiting).length;
   const name = r.firstName ? `${r.firstName}, ` : '';
+  // At `start` the AI waits for a word before it goes on to the plan; at the end of a run it does not
+  if (done && later && r.mode === 'questions') return ['Okay, later.', 'Go back to your AI chat and type later. Your AI goes on with today’s plan.'];
   if (done && later) return ['Okay, later.', 'Your AI asks again at your next start, before the plan. Nothing to type.'];
-  if (done) return ['Saved. Your AI is on it.', 'Go back to your AI chat. It saves your answers and applies to those jobs again.'];
+  if (done) return ['Saved.', 'One last thing: go back to your AI chat and type done. Your AI then saves your answers and applies to those jobs again.'];
   if (r.mode === 'questions')
     return [`${jobs} ${jobs === 1 ? 'job' : 'jobs'} from your last run ${jobs === 1 ? 'needs' : 'need'} an answer`, 'Answer them, and your AI applies to those jobs before today’s plan.'];
   if (jobs) return [`${name}${jobs} ${jobs === 1 ? 'job needs' : 'jobs need'} your answers`, 'Answer these, and your AI applies to them again. Below is everything else it did today.'];
@@ -81,8 +83,8 @@ function doneBlock(r: Run): string {
   // "Not now" leaves the questions for the next start, read back like the user's `later`
   if (later)
     return `<section class="section"><div class="for-ai"><p>For your AI · Nothing after a minute? Type <b>later</b> in the chat.</p><pre id="northlist-answers">BEGIN NORTHLIST ANSWERS\n\n## Later\n\nEND NORTHLIST ANSWERS</pre></div></section>`;
-  return `<section class="section"><p class="saved-note"><span class="dot live"></span><span class="shimmer">Your AI is saving your answers…</span></p>
-    <div class="for-ai"><p>For your AI · Nothing after a minute? Type <b>done</b> in the chat.</p><pre id="northlist-answers">${esc(answersBlock(r.waiting, answers))}</pre></div></section>`;
+  return `<section class="section"><p class="saved-note"><span class="dot live"></span><span>Next: type <b>done</b> in your AI chat.</span></p>
+    <div class="for-ai"><p>For your AI. You do not need to read this.</p><pre id="northlist-answers">${esc(answersBlock(r.waiting, answers))}</pre></div></section>`;
 }
 
 function emptyPage() {

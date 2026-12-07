@@ -134,10 +134,10 @@ function resumeView(S: State, demo: boolean): View {
       ${demo ? `<p class="note"><button type="button" class="link" id="sample">No resume handy? Try a sample</button></p>` : `<p class="note">Already gave it to your AI in the chat? This fills in by itself.</p>`}`;
   const file = S.file;
   const reading = file
-    ? `<div class="filed"><span><b>${esc(file.name)}</b> <small>${file.size ? `· ${(file.size / 1024).toFixed(0)} KB ` : ''}· ${R ? 'Read' : 'Reading…'}</small></span>
+    ? `<div class="filed"><span><b>${esc(file.name)}</b> <small>${file.size ? `· ${(file.size / 1024).toFixed(0)} KB ` : ''}· ${R ? 'Read' : 'Added'}</small></span>
         <button type="button" class="link" id="change-file">Change</button></div>
       <ul class="read ${R ? '' : 'busy'}">${checks.map((c) => `<li>${esc(c)}</li>`).join('')}</ul>
-      ${R ? '' : `<p class="note">Your AI is reading it now. Nothing after a minute? Go back to the chat and type <b>done</b>.</p>`}
+      ${R ? '' : `<p class="note"><b>Next:</b> go back to your AI chat and type <b>done</b>. Your AI then reads it and fills in this page.</p>`}
       <p class="vh">RESUME FILE: ${esc(file.name)} | ${file.size} bytes</p>`
     : '';
   return {
@@ -162,7 +162,7 @@ function jobRow(S: State, j: Job, i: number): string {
   const endMonths: [number | string, string][] = [['now', 'now'], ...monthList];
   const remove = S.jobs.length > 1 ? `<button type="button" class="link" data-remove-job="${i}" aria-label="Remove ${esc(j.company)}">Remove</button>` : '';
   return `<div>${head}<span class="v">${what}
-      <span class="dates">${pick(`data-job="${i}" data-part="sm"`, monthList, j.start.m, 'Start month')}${pick(`data-job="${i}" data-part="sy"`, yearList, j.start.y, 'Start year')}<span>to</span>${pick(`data-job="${i}" data-part="em"`, endMonths, j.end ? j.end.m : 'now', 'End month')}${j.end ? pick(`data-job="${i}" data-part="ey"`, yearList, j.end.y, 'End year') : ''}${j.check ? '<span>please check the start</span>' : ''}</span>
+      <span class="dates">${pick(`data-job="${i}" data-part="sm"`, monthList, j.start.m, 'Start month')}${pick(`data-job="${i}" data-part="sy"`, yearList, j.start.y, 'Start year')}<span>to</span>${pick(`data-job="${i}" data-part="em"`, endMonths, j.end ? j.end.m : 'now', 'End month')}${j.end ? pick(`data-job="${i}" data-part="ey"`, yearList, j.end.y, 'End year') : ''}${j.check ? '<span data-check>please check the dates</span>' : ''}</span>
     </span>${remove}</div>`;
 }
 
@@ -310,7 +310,7 @@ function detailsView(S: State): View {
       <ul class="rows gap-bottom">${row('nationality', 'Nationality', S.nationality)}${row('postal', 'Postal code', S.postal, 'inputmode="numeric"')}${row('marks', 'Marks or CGPA', S.marks)}</ul>
       ${q('Have you ever been convicted of a crime?', yesNo('convicted', S.convicted))}
       ${q('Are you bound by a non-compete agreement?', yesNo('compete', S.compete))}
-      <p class="note">ID numbers (PAN, Aadhaar, passport) are never saved. A form that needs one waits for you.</p>`,
+      <p class="note">ID numbers (${S.resume?.country === 'India' ? 'PAN, Aadhaar, passport' : 'passport, national ID, tax or social security number'}) are never saved. A form that needs one waits for you.</p>`,
   };
 }
 
@@ -361,10 +361,10 @@ function finishView(S: State): View {
 function finishDoneView(S: State): View {
   return {
     title: 'Saved.',
-    sub: 'Go back to your AI chat. It is saving these now, so there is nothing to type.',
+    sub: 'One last thing: go back to your AI chat and type done. Your AI then saves these.',
     done: true,
-    body: `<p class="status"><i></i>Your AI is saving your answers…</p>
-      <div class="for-ai"><p>For your AI · Nothing after a minute? Type <b>done</b> in the chat.</p><pre id="northlist-answers">${esc(finishAnswers(S))}</pre></div>`,
+    body: `<p class="status"><i></i><span>Next: type <b>done</b> in your AI chat.</span></p>
+      <div class="for-ai"><p>For your AI. You do not need to read this.</p><pre id="northlist-answers">${esc(finishAnswers(S))}</pre></div>`,
   };
 }
 
@@ -392,11 +392,11 @@ function doneView(S: State): View {
   ];
   return {
     title: "You're all set.",
-    sub: 'Go back to your AI chat. It is saving your answers now, so there is nothing to type.',
+    sub: 'One last thing: go back to your AI chat and type done. Your AI then saves your answers.',
     done: true,
-    body: `<p class="status"><i></i>Your AI is saving your answers…</p>
+    body: `<p class="status"><i></i><span>Next: type <b>done</b> in your AI chat.</span></p>
       <dl class="rows">${rows.map(([k, v]) => `<div><span class="k">${k}</span><span class="v">${esc(v)}</span></div>`).join('')}</dl>
-      <div class="for-ai"><p>For your AI · Nothing after a minute? Type <b>done</b> in the chat.</p><pre id="northlist-answers">${esc(answers(S))}</pre></div>`,
+      <div class="for-ai"><p>For your AI. You do not need to read this.</p><pre id="northlist-answers">${esc(answers(S))}</pre></div>`,
   };
 }
 

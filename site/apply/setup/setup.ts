@@ -105,7 +105,7 @@ function footer(v: View): string {
   return `<div class="foot">${back}<div class="right">${skip}<button type="submit" class="btn" ${v.blocked ? 'disabled' : ''}>${esc(v.cta ?? 'Continue')}</button></div></div>`;
 }
 
-/** The AI waits for this title: "Resume added" tells it to look for the dropped file, "Done" to read the answers. */
+/** The AI reads this title once, after the user types `done` in the chat: "Done" tells it to read the answers. It never watches the tab. */
 function pageTitle(v: View): string {
   if (v.done) return 'Done · NorthList Apply setup';
   return S.file && !S.resume ? 'Resume added · NorthList Apply setup' : 'NorthList Apply setup';
@@ -227,10 +227,11 @@ function onJobDate(t: HTMLInputElement) {
     return render();
   }
   const value = Number(t.value);
-  if (part === 'sm' || part === 'sy') {
-    j.start = part === 'sm' ? { ...j.start, m: value } : { ...j.start, y: value };
-    j.check = false;
-  } else if (j.end) j.end = part === 'em' ? { ...j.end, m: value } : { ...j.end, y: value };
+  if (part === 'sm' || part === 'sy') j.start = part === 'sm' ? { ...j.start, m: value } : { ...j.start, y: value };
+  else if (j.end) j.end = part === 'em' ? { ...j.end, m: value } : { ...j.end, y: value };
+  // The user set a date of this job: its "please check the dates" note goes
+  j.check = false;
+  t.closest('.dates')?.querySelector('[data-check]')?.remove();
   const total = $('#total-years');
   if (total) total.textContent = totalYears(S.jobs);
   const err = $('#err');

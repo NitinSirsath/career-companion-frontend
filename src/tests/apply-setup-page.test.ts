@@ -114,6 +114,24 @@ describe('the resume facts in the link', () => {
     expect(S.jobs[0]).toMatchObject({ start: { y: 2026, m: 0 }, check: true });
     expect(S.editJobs).toBe(true);
   });
+
+  it('never shows an older job as "now" when its end date was not read', () => {
+    const S = newState();
+    applyResume(
+      S,
+      facts({
+        employers: [
+          { company: 'Redford & Sons', title: 'Administrative Assistant' },
+          { company: 'Bright Spot', title: 'Secretary' },
+          { company: 'Harbor', title: 'Clerk', start: '2019-03', end: 'Present' },
+        ],
+      }),
+      TODAY,
+    );
+    expect(S.jobs[0]).toMatchObject({ end: null, check: true });
+    expect(S.jobs[1]).toMatchObject({ end: { y: 2026, m: 0 }, check: true });
+    expect(S.jobs[2]).toMatchObject({ start: { y: 2019, m: 2 }, end: null, check: false });
+  });
 });
 
 describe('what is picked from the start', () => {
@@ -457,5 +475,27 @@ describe('the page', () => {
     expect(code).toContain("'https://app.northlist.site/automation?tab=setup'");
     expect(code).toContain("'https://northlist.site/'");
     expect(code).toContain("'https://northlist.site/mobile'");
+  });
+});
+
+describe('the user types done in the chat', () => {
+  const views = site('apply/setup/views.ts');
+
+  it('never says the AI is working while it waits for the user', () => {
+    for (const text of [
+      'nothing to type',
+      'Your AI is reading it now',
+      'Your AI is saving your answers',
+    ]) {
+      expect(views).not.toContain(text);
+    }
+    expect(views).toContain('go back to your AI chat and type <b>done</b>');
+    expect(views.split('Next: type <b>done</b> in your AI chat.').length).toBe(3);
+  });
+
+  it('names the ID numbers of the user’s country, and drops the dates note once a date is set', () => {
+    expect(views).toContain("S.resume?.country === 'India' ? 'PAN, Aadhaar, passport'");
+    expect(views).toContain('<span data-check>please check the dates</span>');
+    expect(site('apply/setup/setup.ts')).toContain("querySelector('[data-check]')?.remove()");
   });
 });
