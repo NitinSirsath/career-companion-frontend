@@ -250,7 +250,7 @@ function renderDone() {
   $('#main')!.innerHTML = `<div class="pl-enter pl-done">
     <div class="pl-check">${TICK}</div>
     <h1 tabindex="-1">Your plan is set</h1>
-    <p class="lead">Go back to the chat in your AI app. It is reading this plan now, and then shows the check before the run starts.</p>
+    <p class="lead">Go back to the chat in your AI app and type <b>done</b>. Your AI then reads this plan and shows the check before the run starts.</p>
     <p class="pl-plan">${lines.join('')}</p>
     ${needsPassword(picks, facts) ? '<p class="lead">Company sites: <b>your password is set</b>. Your AI saves it on your computer.</p>' : ''}
     <p class="pl-change"><button type="button" class="btn quiet-btn" id="change">Change plan</button><small>You can change it until the run starts.</small></p>
