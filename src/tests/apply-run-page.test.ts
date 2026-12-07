@@ -230,6 +230,16 @@ describe('the page', () => {
     );
   });
 
+  it('tells the user to type in the chat, and never says the AI is already saving', () => {
+    const page = site('apply/run/run.ts');
+    expect(page).toContain('Next: type <b>done</b> in your AI chat.');
+    expect(page).toContain(
+      "r.mode === 'questions') return ['Okay, later.', 'Go back to your AI chat and type later.",
+    );
+    expect(page).not.toContain('Your AI is saving your answers');
+    expect(page).not.toContain('Your AI is on it');
+  });
+
   it('keeps answers with their time, and never brings back an old or finished page', () => {
     const page = site('apply/run/run.ts');
     expect(page).toContain('JSON.stringify({ answers, done, at: Date.now() })');
