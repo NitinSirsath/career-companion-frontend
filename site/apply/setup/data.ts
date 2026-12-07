@@ -338,13 +338,19 @@ export function settleExpected(S: State) {
 }
 
 function jobsFrom(R: Resume, today: Date): Job[] {
-  return (R.employers ?? []).map((e) => {
-    const end = parseDate(e.end);
+  const jobs: Job[] = [];
+  for (const e of R.employers ?? []) {
+    const newer = jobs[jobs.length - 1];
+    let end = parseDate(e.end);
+    // An older job with no end date read is not "now": it ends where the newer job starts, and the user checks it
+    const noEnd = !end && !!newer && !/present|now|current/i.test(String(e.end ?? ''));
+    if (noEnd) end = { ...newer.start };
     const start = parseDate(e.start);
     // No start date read: January of the end year, and the date pickers open so the user checks it
     const fallback = { y: (end ?? { y: today.getFullYear() }).y, m: 0 };
-    return { company: e.company, title: e.title, start: start ?? fallback, end, check: !start };
-  });
+    jobs.push({ company: e.company, title: e.title, start: start ?? fallback, end, check: !start || noEnd });
+  }
+  return jobs;
 }
 
 /** Facts the resume states are picked for the user and marked "from your resume". */
