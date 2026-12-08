@@ -290,7 +290,7 @@ describe('the pages', () => {
     );
   });
 
-  it('lists what to do before Start, so the chat needs no `ready`'', () => {
+  it('lists what to do before Start, so the chat needs no `ready`', () => {
     const page = site('apply/plan/plan.ts');
     expect(page).toContain('<h2>Before you press Start<small>For a smooth run</small></h2>');
     expect(page).toContain('choose <b>Always allow</b>');
