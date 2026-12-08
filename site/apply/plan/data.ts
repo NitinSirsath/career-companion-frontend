@@ -20,6 +20,8 @@ export interface Facts {
   hours: number;
   /** No portal password saved yet (credentials.md has a placeholder) */
   passwordNeeded: boolean;
+  /** Opened by the setup page right after a first setup: the setup answers go with the plan */
+  setup: boolean;
 }
 export interface Item {
   key: string;
@@ -118,6 +120,7 @@ export function readFacts(hash: string): Facts {
     careerPages: raw.careerPages !== false,
     hours: Number.isFinite(hours) && hours > 0 && hours <= 24 ? hours : 4,
     passwordNeeded: raw.passwordNeeded === true,
+    setup: raw.setup === true,
   };
 }
 
