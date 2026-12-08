@@ -154,7 +154,8 @@ const pick = (attrs: string, list: [number | string, string | number][], val: un
 
 function jobRow(S: State, j: Job, i: number): string {
   const head = `<span class="k">${j.end ? 'Before' : 'Now'}</span>`;
-  const what = `${esc(j.title)}, ${esc(j.company)}`;
+  // A job the resume lists with no title: the company alone, never ", Company"
+  const what = [j.title, j.company].filter(Boolean).map(esc).join(', ');
   if (!S.editJobs) return `<div>${head}<span class="v">${what}<small>${fmtDate(j.start)} to ${j.end ? fmtDate(j.end) : 'now'}</small></span></div>`;
   const today = new Date();
   const monthList = MONTHS.map((m, k): [number, string] => [k, m]);
@@ -172,7 +173,9 @@ function educationRows(S: State, R: Resume): string {
   return (R.education ?? [])
     .map((e, i) => {
       const what = `${esc(e.degree)} ${esc(e.field ?? '')}, ${esc(e.institution)}`;
-      const year = S.editJobs ? `<span class="dates">${pick(`data-edu="${i}"`, yearList, e.year, 'Year finished')}</span>` : `<small>${esc(e.year)}</small>`;
+      // No year read: the list opens on "Year", never on a year the resume did not say
+      const years: [number | string, string | number][] = e.year ? yearList : [['', 'Year'], ...yearList];
+      const year = S.editJobs ? `<span class="dates">${pick(`data-edu="${i}"`, years, e.year ?? '', 'Year finished')}${e.year ? '' : '<span data-check>please pick the year</span>'}</span>` : `<small>${esc(e.year)}</small>`;
       return `<div><span class="k">${i ? '' : 'Education'}</span><span class="v">${what}${year}</span></div>`;
     })
     .join('');
