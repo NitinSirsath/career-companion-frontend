@@ -8,6 +8,8 @@
  * stays in this page's memory only, never in the browser's storage.
  */
 import { icon } from '../setup/views.ts';
+import { DONE as SETUP_DONE, SETUP_KEY, answers, keptFresh, newState, type State } from '../setup/data.ts';
+import { DONE_KEY, handoff, turnBar, wireCopy } from '../turn.ts';
 import {
   SAMPLES,
   STORAGE_PREFIX,
@@ -51,6 +53,19 @@ function factsOfPage(): Facts {
 }
 
 const facts = factsOfPage();
+
+/** Right after a first setup, the setup answers go with the plan, so one `done` saves both (owner, 8 Dec 2026). */
+function setupAnswers(): string {
+  if (!facts.setup) return '';
+  try {
+    const kept = JSON.parse(localStorage.getItem(SETUP_KEY) ?? 'null') as (State & { at?: unknown }) | null;
+    if (!kept || kept.step !== SETUP_DONE || kept.finish?.length || !keptFresh(kept.at, true, Date.now())) return '';
+    return answers({ ...newState(), ...kept });
+  } catch {
+    return '';
+  }
+}
+const SETUP_ANSWERS = setupAnswers();
 const KEY = storageKey(facts);
 let picks: Counts = startPicks(facts);
 let done = false;
@@ -148,6 +163,7 @@ function renderTotal() {
 
 function renderPlan() {
   document.title = 'Today’s plan · NorthList Apply';
+  drawTurn(`Pick today’s sites and press Start. Then type ${DONE_KEY} in your AI chat.`);
   $('#foot')!.hidden = false;
   // Only the first paint slides in: a tap must not replay it.
   $('#main')!.innerHTML = `<div class="${shown ? '' : 'pl-enter'}">
@@ -161,6 +177,12 @@ function renderPlan() {
       .join('')}
     ${orderSection()}
     ${passSection()}
+    <section class="pl-group pl-before"><h2>Before you press Start<small>For a smooth run</small></h2>
+      <ul class="pl-tips">
+        <li>Keep the laptop charging, and turn off sleep for the run.</li>
+        <li>Stay for the first job or two. When your AI app asks to allow something, choose <b>Always allow</b>.</li>
+        <li>Your AI uses its own browser. A site that needs your sign-in opens for you first.</li>
+      </ul></section>
   </div>`;
   shown = true;
   const input = $<HTMLInputElement>('#portal-pass');
@@ -199,9 +221,9 @@ function passSection(): string {
   return `<section class="pl-group pl-pass"><h2>One password for company sites<small>Asked once</small></h2>
     <p class="pl-pass-lead">Workday and company career sites need an account for each company. Your AI makes them with your email and this password.</p>
     <div class="pl-pass-field">
-      <label for="portal-pass">Password</label>
+      <label for="portal-pass">Password for company sites</label>
+      <div class="pl-pass-in"><input class="field" type="password" id="portal-pass" name="portal-pass" autocomplete="new-password" spellcheck="false" placeholder="Type a password" aria-describedby="pass-rules pass-note"><button type="button" class="link" id="show-pass" aria-pressed="false">Show</button></div>
       <ul class="pl-rules" id="pass-rules">${PASSWORD_RULES.map(([id, label]) => `<li data-rule="${id}">${TICK}<span>${label}</span></li>`).join('')}</ul>
-      <div class="pl-pass-in"><input class="field" type="password" id="portal-pass" name="portal-pass" autocomplete="new-password" spellcheck="false" aria-describedby="pass-rules pass-note"><button type="button" class="link" id="show-pass" aria-pressed="false">Show</button></div>
       <p class="pl-pass-error" id="pass-error" hidden></p>
     </div>
     <p class="note" id="pass-note">Not the password of your email or LinkedIn. This page keeps it only until your AI saves it on your computer.</p></section>`;
@@ -240,6 +262,7 @@ function drawRules() {
 function renderDone() {
   const text = planText(picks);
   document.title = `Done · ${text}`;
+  drawTurn(`Type ${DONE_KEY} in your AI chat.`);
   $('#foot')!.hidden = true;
   const lines = Object.entries(picks)
     .filter(([, n]) => n > 0)
@@ -247,15 +270,16 @@ function renderDone() {
       const sent = facts.today[key] ?? 0;
       return `<span>${esc(itemName(key))} ${n}${sent ? ` <small>(${sent} already sent)</small>` : ''}</span>`;
     });
+  const saves = SETUP_ANSWERS ? 'saves your setup and this plan' : 'reads this plan';
   $('#main')!.innerHTML = `<div class="pl-enter pl-done">
-    <div class="pl-check">${TICK}</div>
-    <h1 tabindex="-1">Your plan is set</h1>
-    <p class="lead">Go back to the chat in your AI app and type <b>done</b>. Your AI then reads this plan and shows the check before the run starts.</p>
+    <h1 class="vh" tabindex="-1">Your plan is set</h1>
+    ${handoff(`Type <b>done</b> in your AI chat. Your AI ${saves} and starts the run. A site that needs your sign-in opens for you first.`)}
     <p class="pl-plan">${lines.join('')}</p>
     ${needsPassword(picks, facts) ? '<p class="lead">Company sites: <b>your password is set</b>. Your AI saves it on your computer.</p>' : ''}
-    <p class="pl-change"><button type="button" class="btn quiet-btn" id="change">Change plan</button><small>You can change it until the run starts.</small></p>
+    <p class="pl-change"><button type="button" class="btn quiet-btn" id="change">Change plan</button><small>You can change it until you type done.</small></p>
     <p class="pl-readback-label">For your AI app</p>
     <pre class="pl-readback">${esc(planBlock(picks))}</pre>
+    ${SETUP_ANSWERS ? `<pre class="pl-readback pl-setup">${esc(SETUP_ANSWERS)}</pre>` : ''}
     ${needsPassword(picks, facts) ? `<pre class="vh">BEGIN NORTHLIST PASSWORD\n${esc(password)}\nEND NORTHLIST PASSWORD</pre>` : ''}
   </div>`;
   $('#main h1')?.focus();
@@ -264,6 +288,15 @@ function renderDone() {
 function render() {
   if (done) renderDone();
   else renderPlan();
+}
+
+/** The "Your turn" bar (site/apply/turn.ts): drawn again only when its words change. */
+let turnShown = '';
+function drawTurn(text: string) {
+  const slot = $('#turn');
+  if (!slot || text === turnShown) return;
+  turnShown = text;
+  slot.innerHTML = turnBar(text);
 }
 
 /* ── Taps ───────────────────────────────────────────── */
@@ -383,5 +416,6 @@ if (params.has('fresh'))
   }
 restore();
 wire();
+wireCopy($('#main')!);
 wireTheme();
 render();
