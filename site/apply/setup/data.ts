@@ -423,7 +423,8 @@ export function applyResume(S: State, R: Resume | null, today = new Date()): boo
   S.skills = Object.fromEntries(Object.entries(R.skillYears ?? {}).map(([k, v]) => [k, Math.max(0, Math.min(15, Math.round(Number(v) || 0)))]));
   S.english = R.englishGuess || S.english;
   if (!S.jobs.length) S.jobs = jobsFrom(R, today);
-  if (S.jobs.some((j) => j.check)) S.editJobs = true;
+  // Dates or a finish year the resume did not say: the lists open so the user sets them
+  if (S.jobs.some((j) => j.check) || (R.education ?? []).some((e) => !e.year)) S.editJobs = true;
   S.northlist = R.northlistConnected ? 'connected' : S.northlist;
   statedFacts(S, R);
   permissionFrom(S, R);
@@ -505,7 +506,7 @@ function profileLines(S: State): string[] {
 
 function formAnswerLines(S: State): string[] {
   const ed = (S.resume?.education ?? [])[0];
-  const degree = ed ? `${`${ed.degree ?? ''} ${ed.field ?? ''}`.trim()}, ${ed.year}` : 'None';
+  const degree = ed ? [`${ed.degree ?? ''} ${ed.field ?? ''}`.trim(), ed.year].filter(Boolean).join(', ') || 'None' : 'None';
   const skills = Object.entries(S.skills).map(([k, v]) => `${k}: ${YEARS[v]}`).join(', ');
   return [
     `- **Years of experience per skill:** ${skills || 'None'}`,
@@ -530,11 +531,11 @@ export function answers(S: State): string {
   );
   L.push('', '## form_answers.md', ...formAnswerLines(S), '', '## Employment History (replace the dates of each employer)');
   S.jobs.forEach((j, i) =>
-    L.push(`### Employer ${i + 1}`, `- **Company:** ${j.company}`, `- **Job Title:** ${j.title}`, `- **Start Date:** ${iso(j.start)}`, `- **End Date:** ${iso(j.end)}`),
+    L.push(`### Employer ${i + 1}`, `- **Company:** ${j.company}`, `- **Job Title:** ${j.title || 'None'}`, `- **Start Date:** ${iso(j.start)}`, `- **End Date:** ${iso(j.end)}`),
   );
   L.push('', '## Education (graduation years)');
   (S.resume?.education ?? []).forEach((e, i) =>
-    L.push(`### Education ${i + 1}`, `- **Institution:** ${e.institution ?? ''}`, `- **Graduation Year:** ${e.year ?? ''}`),
+    L.push(`### Education ${i + 1}`, `- **Institution:** ${e.institution ?? ''}`, `- **Graduation Year:** ${e.year || 'None'}`),
   );
   const nl = { connected: 'connected', opened: 'setup page opened', later: 'not now' }[S.northlist];
   L.push('', `## NorthList: ${nl}`, '', 'END NORTHLIST ANSWERS');
