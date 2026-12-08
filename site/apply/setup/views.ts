@@ -381,7 +381,7 @@ function finishDoneView(S: State): View {
     sub: 'Your answers are ready for your AI.',
     done: true,
     turn: `Type ${DONE_KEY} in your AI chat.`,
-    body: `${handoff('Type <b>done</b> in your AI chat. Your AI then saves these answers.')
+    body: `${handoff('Type <b>done</b> in your AI chat. Your AI then saves these answers.')}
       <div class="for-ai"><p>For your AI. You do not need to read this.</p><pre id="northlist-answers">${esc(finishAnswers(S))}</pre></div>`,
   };
 }
