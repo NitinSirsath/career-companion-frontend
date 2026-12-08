@@ -18,6 +18,7 @@ import {
   grouped,
   num,
   permissionLine,
+  planLink,
   settleExpected,
   totalYears,
   whereLine,
@@ -28,6 +29,7 @@ import {
   type State,
 } from './data.ts';
 import { picture } from './northlist.ts';
+import { DONE_KEY, handoff } from '../turn.ts';
 
 /** Connect = the NorthList Setup tab (sign-in first when needed, which comes back to it); the film is on Home. */
 export const NL_SETUP = 'https://app.northlist.site/automation?tab=setup';
@@ -42,6 +44,8 @@ export interface View {
   blocked?: boolean;
   skip?: boolean;
   done?: boolean;
+  /** The "Your turn" bar's words (site/apply/turn.ts); none on the demo */
+  turn?: string;
 }
 
 /* Lucide shapes */
@@ -118,7 +122,15 @@ export function expectedHTML(S: State): string {
     <p class="words" id="expected-words">${esc(expectedWords(S))}</p>`;
 }
 
+/** The bar on every step after the resume: one `done` at the very end, after today's plan (owner, 8 Dec 2026). */
+const STEP_TURN = `Check each step, then pick today’s plan. At the end, type ${DONE_KEY} in your AI chat.`;
+
 /* ── 0 Resume ───────────────────────────────────────── */
+function resumeTurn(R: Resume | null, file: unknown): string {
+  if (R) return STEP_TURN;
+  if (file) return `Type ${DONE_KEY} in your AI chat. Your AI reads your resume.`;
+  return `Drop your resume here. Then type ${DONE_KEY} in your AI chat.`;
+}
 function resumeView(S: State, demo: boolean): View {
   const R = S.resume;
   const checks = ['Name and contact', 'Work history', 'Skills and years', 'Education'];
@@ -137,7 +149,7 @@ function resumeView(S: State, demo: boolean): View {
     ? `<div class="filed"><span><b>${esc(file.name)}</b> <small>${file.size ? `· ${(file.size / 1024).toFixed(0)} KB ` : ''}· ${R ? 'Read' : 'Added'}</small></span>
         <button type="button" class="link" id="change-file">Change</button></div>
       <ul class="read ${R ? '' : 'busy'}">${checks.map((c) => `<li>${esc(c)}</li>`).join('')}</ul>
-      ${R ? '' : `<p class="note"><b>Next:</b> go back to your AI chat and type <b>done</b>. Your AI then reads it and fills in this page.</p>`}
+      ${R || demo ? '' : handoff('Type <b>done</b> in your AI chat. Your AI then reads your resume and fills in this page.')}
       <p class="vh">RESUME FILE: ${esc(file.name)} | ${file.size} bytes</p>`
     : '';
   return {
@@ -145,6 +157,7 @@ function resumeView(S: State, demo: boolean): View {
     sub: R ? 'Your AI read your resume. Next, check what it found.' : 'Your AI reads it and fills in most answers for you. It stays on your computer.',
     blocked: !R,
     body: file ? reading : drop,
+    turn: resumeTurn(R, file),
   };
 }
 
@@ -359,14 +372,16 @@ function finishView(S: State): View {
         : 'Setup missed these. Answer them once, and your AI never stops a form for them.',
     cta: 'Save',
     body: `${picks}${typed ? q('A few details', `<ul class="rows">${typed}</ul>`, 'optional') : ''}`,
+    turn: `Answer these and press Save. Then type ${DONE_KEY} in your AI chat.`,
   };
 }
 function finishDoneView(S: State): View {
   return {
     title: 'Saved.',
-    sub: 'One last thing: go back to your AI chat and type done. Your AI then saves these.',
+    sub: 'Your answers are ready for your AI.',
     done: true,
-    body: `<p class="status"><i></i><span>Next: type <b>done</b> in your AI chat.</span></p>
+    turn: `Type ${DONE_KEY} in your AI chat.`,
+    body: `${handoff('Type <b>done</b> in your AI chat. Your AI then saves these answers.')
       <div class="for-ai"><p>For your AI. You do not need to read this.</p><pre id="northlist-answers">${esc(finishAnswers(S))}</pre></div>`,
   };
 }
@@ -383,7 +398,7 @@ const northListView = (): View => ({
 });
 
 /* ── 9 Done ─────────────────────────────────────────── */
-function doneView(S: State): View {
+function doneView(S: State, demo: boolean): View {
   const exp = expectedAmount(S);
   const pay = S.currentNone ? 'Not shared' : `${words(currentAmount(S), S.currency, S.period)}${exp ? ` → ${words(exp, S.currency, S.period, true)}` : ''}`;
   const rows: [string, string][] = [
@@ -395,17 +410,22 @@ function doneView(S: State): View {
   ];
   return {
     title: "You're all set.",
-    sub: 'One last thing: go back to your AI chat and type done. Your AI then saves your answers.',
+    sub: 'Next: pick what to apply to today, on this same page.',
     done: true,
-    body: `<p class="status"><i></i><span>Next: type <b>done</b> in your AI chat.</span></p>
-      <dl class="rows">${rows.map(([k, v]) => `<div><span class="k">${k}</span><span class="v">${esc(v)}</span></div>`).join('')}</dl>
+    turn: `Pick today’s plan next. At the end, type ${DONE_KEY} in your AI chat.`,
+    body: `<dl class="rows">${rows.map(([k, v]) => `<div><span class="k">${k}</span><span class="v">${esc(v)}</span></div>`).join('')}</dl>
+      <p class="foot"><span></span><a class="btn btn-link" id="to-plan" href="${esc(planLink(S, demo))}">Next: today’s plan</a></p>
       <div class="for-ai"><p>For your AI. You do not need to read this.</p><pre id="northlist-answers">${esc(answers(S))}</pre></div>`,
   };
 }
 
 /** The screen for the current step. */
 export function view(S: State, demo: boolean): View {
-  if (S.finish.length) return S.step >= DONE ? finishDoneView(S) : finishView(S);
-  const views = [() => resumeView(S, demo), () => aboutView(S), () => skillsView(S), () => payView(S), () => whereView(S), () => permissionView(S), () => detailsView(S), () => jobsView(S), northListView, () => doneView(S)];
-  return views[Math.min(S.step, DONE)]();
+  if (S.finish.length) {
+    const v = S.step >= DONE ? finishDoneView(S) : finishView(S);
+    return demo ? { ...v, turn: undefined } : v;
+  }
+  const views = [() => resumeView(S, demo), () => aboutView(S), () => skillsView(S), () => payView(S), () => whereView(S), () => permissionView(S), () => detailsView(S), () => jobsView(S), northListView, () => doneView(S, demo)];
+  const v = views[Math.min(S.step, DONE)]();
+  return { ...v, turn: demo ? undefined : (v.turn ?? STEP_TURN) };
 }
