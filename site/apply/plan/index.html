@@ -15,6 +15,7 @@
 <link rel="stylesheet" href="/styles/apply-onboard.css">
 <link rel="stylesheet" href="/styles/apply-plan.css">
 <link rel="stylesheet" href="/styles/apply-logo.css">
+<link rel="stylesheet" href="/styles/apply-turn.css">
 <!-- Light or dark before the first paint: light unless the user picked dark on this computer -->
 <script>try { if (localStorage.getItem('nl-apply-theme') === 'dark') document.documentElement.dataset.theme = 'dark'; } catch {}</script>
 </head>
@@ -28,6 +29,7 @@
   <a class="logo" href="/"><i data-wordmark="18"></i><span class="logo-app">Apply</span></a>
   <div class="top-right"><button type="button" class="theme" id="theme" aria-label="Switch to dark mode"></button></div>
 </header>
+<div class="turn-slot" id="turn"></div>
 <main id="main" class="plan-main"></main>
 <div class="pl-foot" id="foot"><div class="pl-foot-in">
   <div class="pl-total" id="total" aria-live="polite"></div>

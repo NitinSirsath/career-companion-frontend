@@ -16,6 +16,7 @@ import {
   keptFresh,
   newState,
   parseDate,
+  planLink,
   readFacts,
   readMissing,
   settleExpected,
@@ -511,8 +512,39 @@ describe('the user types done in the chat', () => {
     ]) {
       expect(views).not.toContain(text);
     }
-    expect(views).toContain('go back to your AI chat and type <b>done</b>');
-    expect(views.split('Next: type <b>done</b> in your AI chat.').length).toBe(3);
+    expect(views).toContain(
+      "handoff('Type <b>done</b> in your AI chat. Your AI then reads your resume and fills in this page.')",
+    );
+    expect(views).toContain(
+      "handoff('Type <b>done</b> in your AI chat. Your AI then saves these answers.')",
+    );
+    expect(views).not.toContain('Next: type <b>done</b> in your AI chat.');
+  });
+
+  it('shows the “Your turn” bar on every step but not on the demo', () => {
+    expect(views).toContain(
+      'const STEP_TURN = `Check each step, then pick today’s plan. At the end, type ${DONE_KEY} in your AI chat.`',
+    );
+    expect(views).toContain('return { ...v, turn: demo ? undefined : (v.turn ?? STEP_TURN) };');
+    const html = site('apply/setup/index.html');
+    expect(html).toContain('<div class="turn-slot" id="turn"></div>');
+    expect(html).toContain('/styles/apply-turn.css');
+  });
+
+  it('goes on to today’s plan in the same tab, with one `done` at the end', () => {
+    const S = newState();
+    S.careerPages = ['https://jobs.example.com'];
+    const link = planLink(S, false);
+    expect(link.startsWith('/apply/plan#')).toBe(true);
+    expect(JSON.parse(decodeURIComponent(link.slice('/apply/plan#'.length)))).toEqual({
+      setup: true,
+      hours: 4,
+      passwordNeeded: true,
+      careerPages: true,
+    });
+    expect(planLink(newState(), true)).toBe('/apply/plan?demo');
+    expect(views).toContain('id="to-plan" href="${esc(planLink(S, demo))}">Next: today’s plan</a>');
+    expect(views).not.toContain('target="_blank" rel="noopener">Next');
   });
 
   it('names the ID numbers of the user’s country, and drops the dates note once a date is set', () => {

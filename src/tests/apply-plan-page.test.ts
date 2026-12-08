@@ -47,6 +47,7 @@ describe('the facts in the link', () => {
       careerPages: false,
       hours: 3,
       passwordNeeded: false,
+      setup: false,
     });
   });
 
@@ -59,9 +60,15 @@ describe('the facts in the link', () => {
       careerPages: true,
       hours: 4,
       passwordNeeded: false,
+      setup: false,
     });
     expect(readFacts('')).toMatchObject({ last: {}, hours: 4 });
     expect(readFacts(link({ hours: 99 })).hours).toBe(4);
+  });
+
+  it('knows when the setup page opened it, and nothing else turns that on', () => {
+    expect(readFacts(link({ setup: true })).setup).toBe(true);
+    expect(readFacts(link({ setup: 'yes' })).setup).toBe(false);
   });
 
   it('reads a link the browser encoded', () => {
@@ -255,10 +262,38 @@ describe('page first, chat second', () => {
 });
 
 describe('the pages', () => {
-  it('tells the user to type done in the chat once the plan is set', () => {
+  it('shows the “Your turn” bar, and the large ask to type done once the plan is set', () => {
     const page = site('apply/plan/plan.ts');
-    expect(page).toContain('Go back to the chat in your AI app and type <b>done</b>.');
+    expect(page).toContain(
+      'drawTurn(`Pick today’s sites and press Start. Then type ${DONE_KEY} in your AI chat.`)',
+    );
+    expect(page).toContain('${handoff(`Type <b>done</b> in your AI chat.');
     expect(page).not.toContain('It is reading this plan now');
+    expect(page).not.toContain('shows the check before the run starts');
+    const html = site('apply/plan/index.html');
+    expect(html).toContain('<div class="turn-slot" id="turn"></div>');
+    expect(html).toContain('/styles/apply-turn.css');
+  });
+
+  it('puts the setup answers with the plan only when the setup page opened it', () => {
+    const page = site('apply/plan/plan.ts');
+    expect(page).toContain('if (!facts.setup) return');
+    expect(page).toContain('kept.step !== SETUP_DONE || kept.finish?.length');
+    expect(page).toContain('${SETUP_ANSWERS ? `<pre class="pl-readback pl-setup">');
+  });
+
+  it('shows the password as a real box, with its rules under it', () => {
+    const page = site('apply/plan/plan.ts');
+    expect(page.indexOf('class="pl-pass-in"')).toBeLessThan(page.indexOf('class="pl-rules"'));
+    expect(site('styles/apply-plan.css')).toContain(
+      '.pl-pass-in { display: flex; align-items: center; gap: 8px; height: 48px;',
+    );
+  });
+
+  it('lists what to do before Start, so the chat needs no `ready`', () => {
+    const page = site('apply/plan/plan.ts');
+    expect(page).toContain('<h2>Before you press Start<small>For a smooth run</small></h2>');
+    expect(page).toContain('choose <b>Always allow</b>');
   });
 
   it('builds the plan page with the site and keeps it out of search', () => {

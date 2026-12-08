@@ -243,6 +243,14 @@ export const yrs = (v: number) => `${YEARS[v]} yr${v === 1 ? '' : 's'}`;
  * Done is kept only while the AI reads it, so a later setup or run never reopens an old Done; answers not
  * finished yet wait a day, so the user can come back to them.
  */
+/** Today's plan, in this same tab (owner, 8 Dec 2026): a first setup has no plan and no saved portal password yet. */
+export function planLink(S: State, demo: boolean): string {
+  if (demo) return '/apply/plan?demo';
+  const facts = { setup: true, hours: 4, passwordNeeded: true, careerPages: S.careerPages.length > 0 };
+  return `/apply/plan#${encodeURIComponent(JSON.stringify(facts))}`;
+}
+/** Where the setup page keeps its answers on this computer until Done; the plan page reads them after a first setup. */
+export const SETUP_KEY = 'nl-apply-setup-2';
 export const KEEP_DONE_MINUTES = 30;
 export const KEEP_OPEN_HOURS = 24;
 export function keptFresh(at: unknown, done: boolean, now: number): boolean {

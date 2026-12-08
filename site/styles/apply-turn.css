@@ -1,0 +1,69 @@
+/* "Your turn" on the NorthList Apply pages (owner, 8 Dec 2026; mock MOCKS/apply-your-turn-mock.html; site/apply/turn.ts).
+   Strong but calm: a dark bar like the page's own buttons, amber only as the signal (a dot, a running line,
+   a glowing key). Amber means "the user acts now" and is used nowhere else. No shaking, no hard shadows. */
+:root { --turn: #f5a400; --turn-soft: #ffc53d; --turn-light: #ffe08a; --turn-bar: #18181b; --turn-bar-text: #f4f4f5; --turn-bar-muted: #a1a1aa; }
+:root[data-theme="dark"] { --turn-bar: #1c1c20; }
+
+/* ── The bar, kept in view while the page scrolls ── */
+.turn-slot { position: sticky; top: 8px; z-index: 20; max-width: 600px; margin: 14px auto 0; padding: 0 24px; }
+.turn-slot:empty { display: none; }
+.turn { position: relative; overflow: hidden; display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; padding: 14px 18px;
+  border-radius: 14px; background: var(--turn-bar); color: var(--turn-bar-text); font-size: 15.5px; font-weight: 500; line-height: 1.45;
+  box-shadow: 0 8px 24px rgb(0 0 0 / .14), inset 0 0 0 1px rgb(255 255 255 / .06); animation: turn-drop .6s var(--ease) both; }
+@keyframes turn-drop { from { transform: translateY(-12px); opacity: 0; } }
+/* an amber light runs along the bottom edge */
+.turn::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; pointer-events: none;
+  background: linear-gradient(90deg, transparent, var(--turn) 30%, var(--turn-light) 50%, var(--turn) 70%, transparent) 0 0 / 50% 100% no-repeat, rgb(245 164 0 / .3);
+  animation: turn-line 2.6s linear infinite; }
+@keyframes turn-line { from { background-position: -100% 0, 0 0; } to { background-position: 200% 0, 0 0; } }
+.turn-tag { display: inline-flex; align-items: center; gap: 7px; flex: none; font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase;
+  padding: 5px 10px 5px 8px; border-radius: 999px; color: var(--turn-soft); background: rgb(245 164 0 / .14); box-shadow: inset 0 0 0 1px rgb(245 164 0 / .45); }
+.turn-tag i { position: relative; width: 8px; height: 8px; border-radius: 50%; background: var(--turn-soft); }
+.turn-tag i::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; border: 2px solid var(--turn-soft); animation: turn-ping 1.6s ease-out infinite; }
+@keyframes turn-ping { from { transform: scale(.6); opacity: .6; } to { transform: scale(1.6); opacity: 0; } }
+.turn-text { flex: 1 1 260px; }
+.turn kbd { display: inline-block; font: 600 14px ui-monospace, SFMono-Regular, Menlo, monospace; padding: 1px 8px; border-radius: 7px; color: #fff;
+  background: rgb(255 255 255 / .08); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .22); animation: turn-key 2.4s ease-in-out infinite; }
+@keyframes turn-key { 50% { box-shadow: inset 0 0 0 1px var(--turn-soft), 0 0 14px rgb(245 164 0 / .45); color: var(--turn-light); } }
+.turn-go { flex: none; font-size: 13.5px; color: var(--turn-bar-muted); }
+.turn-go b, .handoff-go b { display: inline-block; font-weight: 600; color: var(--turn-soft); animation: turn-nudge 1.6s ease-in-out infinite; }
+@keyframes turn-nudge { 50% { transform: translateX(-4px); } }
+
+/* ── The large ask: only the chat is left ── */
+.handoff { position: relative; text-align: center; padding: 40px 20px 36px; margin: 0 0 32px; border-radius: 20px;
+  background: radial-gradient(520px 260px at 50% 0%, rgb(245 164 0 / .13), transparent 70%); box-shadow: inset 0 0 0 1.5px rgb(245 164 0 / .55);
+  animation: turn-edge 2.4s ease-in-out infinite; }
+@keyframes turn-edge { 50% { box-shadow: inset 0 0 0 1.5px rgb(245 164 0 / .2); } }
+.handoff-go { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 18px; padding: 6px 13px; border-radius: 999px; font-size: 13px; font-weight: 500;
+  background: var(--turn-bar); color: var(--turn-bar-text); }
+.handoff-title { font-size: 36px; line-height: 1.12; letter-spacing: -0.03em; font-weight: 650; margin: 0 0 10px; }
+.handoff-lead { color: var(--muted); font-size: 17px; margin: 0 auto 24px; max-width: 42ch; }
+.handoff-lead b { color: var(--text); font-weight: 600; }
+.typebox { position: relative; display: flex; align-items: center; gap: 10px; max-width: 380px; height: 72px; margin: 0 auto; padding: 0 10px 0 22px;
+  border-radius: 18px; background: var(--bg); text-align: left; animation: turn-ring 2.4s ease-in-out infinite; }
+@keyframes turn-ring {
+  0%, 100% { box-shadow: inset 0 0 0 1.5px var(--turn), 0 0 0 4px rgb(245 164 0 / .12); }
+  50% { box-shadow: inset 0 0 0 1.5px var(--turn), 0 0 0 7px rgb(245 164 0 / .06), 0 0 24px rgb(245 164 0 / .3); }
+}
+.typebox-v { flex: 1; font: 500 30px ui-monospace, SFMono-Regular, Menlo, monospace; }
+.typebox-copy { position: relative; overflow: hidden; border: 0; height: 48px; padding: 0 20px; border-radius: 13px; background: var(--btn); color: var(--btn-text); font-size: 14.5px; font-weight: 600; }
+.typebox-copy::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgb(255 255 255 / .3), transparent 70%); transform: translateX(-100%); animation: turn-shine 3s 1.5s ease-in-out infinite; }
+@keyframes turn-shine { 0% { transform: translateX(-100%); } 30%, 100% { transform: translateX(100%); } }
+.typebox .rip { position: absolute; inset: 0; border-radius: inherit; border: 1.5px solid var(--turn); pointer-events: none; animation: turn-ripple 2.8s ease-out infinite; }
+.typebox .rip.r2 { animation-delay: 1.4s; }
+@keyframes turn-ripple { from { transform: scale(1); opacity: .5; } to { transform: scale(1.1, 1.4); opacity: 0; } }
+
+/* The setup page's last step links to today's plan as a button */
+a.btn { display: inline-flex; align-items: center; text-decoration: none; }
+
+@media (max-width: 520px) {
+  .turn-slot { padding: 0 16px; }
+  .turn { font-size: 14.5px; padding: 12px 14px; }
+  .handoff-title { font-size: 28px; }
+  .typebox-v { font-size: 26px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .turn, .turn::after, .turn-tag i::after, .turn kbd, .turn-go b, .handoff, .handoff-go b, .typebox, .typebox .rip, .typebox-copy::after { animation: none !important; }
+  .typebox { box-shadow: inset 0 0 0 1.5px var(--turn), 0 0 0 4px rgb(245 164 0 / .12); }
+  .typebox .rip { display: none; }
+}
