@@ -7,6 +7,7 @@
 import {
   DONE,
   NL,
+  SETUP_KEY,
   STEPS,
   applyResume,
   badDates,
@@ -29,11 +30,12 @@ import {
 } from './data.ts';
 import { pictureClick, play } from './northlist.ts';
 import { NL_SETUP, expectedHTML, expectedWords, icon, view, type View } from './views.ts';
+import { turnBar, wireCopy } from '../turn.ts';
 
 const $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector<T>(s);
 const params = new URLSearchParams(location.search);
 const DEMO = params.has('demo');
-const KEY = 'nl-apply-setup-2';
+const KEY = SETUP_KEY;
 const THEME_KEY = 'nl-apply-theme';
 const S: State = newState();
 const form = $<HTMLFormElement>('#step');
@@ -122,8 +124,18 @@ function render() {
     form.innerHTML = `<h1 tabindex="-1">${esc(current.title)}</h1><p class="lead">${esc(current.sub)}</p>
       ${current.body}<p class="error" id="err" role="alert"></p>${footer(current)}`;
   document.title = pageTitle(current);
+  drawTurn(current.turn);
   if (S.step === NL) play();
   save();
+}
+
+/** The "Your turn" bar: drawn again only when its words change, so it does not slide in on every step. */
+let turnShown: string | undefined;
+function drawTurn(text: string | undefined) {
+  const slot = $('#turn');
+  if (!slot || text === turnShown) return;
+  turnShown = text;
+  slot.innerHTML = text ? turnBar(text) : '';
 }
 
 /** The step line the AI reads when the user says "done" too early. */
@@ -457,6 +469,7 @@ function wireTheme() {
 /* ── Start ──────────────────────────────────────────── */
 if (params.has('fresh')) forget();
 wire();
+if (form) wireCopy(form);
 wireTheme();
 const first = readFacts(location.hash) as PageFacts | null;
 const missing = readMissing(first?.missing);
