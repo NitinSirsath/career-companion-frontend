@@ -14,6 +14,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400..700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/styles/apply-onboard.css">
 <link rel="stylesheet" href="/styles/apply-logo.css">
+<link rel="stylesheet" href="/styles/apply-turn.css">
 <!-- Light or dark before the first paint: light unless the user picked dark on this computer -->
 <script>try { if (localStorage.getItem('nl-apply-theme') === 'dark') document.documentElement.dataset.theme = 'dark'; } catch {}</script>
 </head>
@@ -27,6 +28,7 @@
   <a class="logo" href="/"><i data-wordmark="18"></i><span class="logo-app">Apply</span></a>
   <div class="top-right"><span class="top-note" id="top-note"></span><button type="button" class="theme" id="theme" aria-label="Switch to dark mode"></button></div>
 </header>
+<div class="turn-slot" id="turn"></div>
 <div class="progress" role="presentation"><i><b id="bar"></b></i></div>
 <main><form class="step" id="step" novalidate></form></main>
 <script type="module" src="/apply/setup/setup.ts"></script>
