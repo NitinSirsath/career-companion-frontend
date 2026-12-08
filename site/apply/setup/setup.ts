@@ -297,7 +297,10 @@ function onChange(e: Event) {
     return;
   }
   if (t.dataset.job !== undefined) return onJobDate(t);
-  if (t.dataset.edu !== undefined && S.resume?.education) S.resume.education[Number(t.dataset.edu)].year = Number(t.value);
+  if (t.dataset.edu !== undefined && S.resume?.education) {
+    S.resume.education[Number(t.dataset.edu)].year = Number(t.value) || undefined;
+    if (t.value) t.closest('.dates')?.querySelector('[data-check]')?.remove();
+  }
   else if (t.id === 'add-country') {
     if (t.value) {
       S.countries.push({ name: t.value, value: 'need' });

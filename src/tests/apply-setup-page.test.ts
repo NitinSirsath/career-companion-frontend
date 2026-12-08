@@ -307,6 +307,28 @@ describe('the answers', () => {
     ])
       expect(block).toContain(line);
   });
+
+  it('writes None for a job title or a finish year the resume did not say, never "undefined"', () => {
+    const S = newState();
+    applyResume(
+      S,
+      facts({
+        employers: [
+          { company: 'Bright Spot Ltd', start: '2020-06', end: '2022-08' },
+        ] as Resume['employers'],
+        education: [
+          { degree: 'Bachelor of Arts', field: 'English', institution: 'River Brook University' },
+        ],
+      }),
+      TODAY,
+    );
+    const block = answers(S);
+    expect(block).toContain('- **Job Title:** None');
+    expect(block).toContain('- **Graduation Year:** None');
+    expect(block).toContain('- **Highest degree and year:** Bachelor of Arts English');
+    expect(block).not.toContain('undefined');
+    expect(S.editJobs).toBe(true);
+  });
 });
 
 describe('page first, chat second', () => {
@@ -497,5 +519,12 @@ describe('the user types done in the chat', () => {
     expect(views).toContain("S.resume?.country === 'India' ? 'PAN, Aadhaar, passport'");
     expect(views).toContain('<span data-check>please check the dates</span>');
     expect(site('apply/setup/setup.ts')).toContain("querySelector('[data-check]')?.remove()");
+  });
+
+  it('shows a job with no title as its company alone, and asks for a finish year it did not read', () => {
+    expect(views).toContain("[j.title, j.company].filter(Boolean).map(esc).join(', ')");
+    expect(views).not.toContain('`${esc(j.title)}, ${esc(j.company)}`');
+    expect(views).toContain("[['', 'Year'], ...yearList]");
+    expect(views).toContain('<span data-check>please pick the year</span>');
   });
 });
