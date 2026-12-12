@@ -27,7 +27,7 @@ const onReply = (name: string, size = 1000): ReplyFile => ({
   ref: { messageId: 'm1', partId: '1' },
 });
 const sentFile = (filename: string, size = 1000): SentFile => ({
-  messageId: `m-\${filename}`,
+  messageId: `m-${filename}`,
   partId: '1',
   filename,
   mimeType: 'application/pdf',
@@ -48,7 +48,7 @@ describe('files on a reply (owner, 11 Dec 2026)', () => {
     expect(addFilesProblem([], [file('setup.exe')])).toBe(FILE_TYPE_PROBLEM);
     expect(addFilesProblem([], [file('no ending')])).toBe(FILE_TYPE_PROBLEM);
     expect(addFilesProblem([], [file('empty.pdf', 0)])).toBe(FILE_EMPTY_PROBLEM);
-    const five = ['a', 'b', 'c', 'd', 'e'].map((name) => file(`\${name}.pdf`));
+    const five = ['a', 'b', 'c', 'd', 'e'].map((name) => file(`${name}.pdf`));
     expect(addFilesProblem(five.slice(0, 4), [file('e.pdf')])).toBeNull();
     expect(addFilesProblem(five, [file('f.pdf')])).toBe(FILE_COUNT_PROBLEM);
     expect(addFilesProblem([file('a.pdf', 6 * MB)], [file('b.pdf', 4 * MB)])).toBeNull();
@@ -76,7 +76,7 @@ describe('files on a reply (owner, 11 Dec 2026)', () => {
 
   it('shortens a very long file name to 200 characters, keeping its start and its type', () => {
     expect(mailFileName('  CV.pdf ')).toBe('CV.pdf');
-    const long = `\${'Alex Tester curriculum vitae '.repeat(10)}final.pdf`;
+    const long = `${'Alex Tester curriculum vitae '.repeat(10)}final.pdf`;
     const short = mailFileName(long);
     expect(short).toHaveLength(200);
     expect(short.startsWith('Alex Tester curriculum vitae')).toBe(true);
