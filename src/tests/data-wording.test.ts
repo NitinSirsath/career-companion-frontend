@@ -12,11 +12,27 @@ const freeAIText = FREE_AI_FACTS.find((fact) => fact.term === 'What is sent')!.t
 describe('what a reply draft sends', () => {
   it('is named in full in the privacy policy and in both texts shown before AI consent', () => {
     const draft =
-      'any hint you type or reply choice you click, the reply you ask it to improve, and your first name';
+      'any hint you type or reply choice you click, the reply you ask it to improve, the names of the files you attach, and your first name';
     for (const text of [policy, AI_DATA_SENT_SUMMARY, freeAIText]) expect(text).toContain(draft);
     expect(policy).toContain(
       'Your first name also goes to the AI when you ask it to write a reply, so the draft can end with your name.',
     );
+  });
+});
+
+describe('files on a reply (owner, 11 Dec 2026)', () => {
+  it('are named everywhere: only their names go to the AI, and the files are not kept', () => {
+    for (const text of [AI_DATA_SENT_SUMMARY, freeAIText])
+      expect(text).toContain('your own replies in it and the names of the files on them');
+    for (const text of [AI_DATA_SENT_SUMMARY, freeAIText])
+      expect(text).toContain('File contents are never sent.');
+    for (const page of [policy, yourData]) {
+      expect(page).toContain('and the names of the files on it');
+      expect(page).toContain('Never the files themselves.');
+      expect(page).toContain("go through NorthList's server straight to Gmail");
+    }
+    expect(policy).toContain('NorthList keeps neither the files nor their names.');
+    expect(policy).toContain('it also looks for the files in your last 20 sent mails');
   });
 });
 
