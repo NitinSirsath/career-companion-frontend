@@ -155,7 +155,7 @@ describe('files on a reply (owner, 11 Dec 2026)', () => {
     fireEvent.click(await form.findByRole('button', { name: 'Attach files' }));
     expect(await screen.findByText('Sent before')).toBeInTheDocument();
     expect(screen.getByRole('menuitem', { name: /From this computer/ })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('menuitem', { name: /Nitin CV\\.pdf/ }));
+    fireEvent.click(screen.getByRole('menuitem', { name: /Nitin CV\.pdf/ }));
     const list = within(await form.findByRole('list', { name: 'Attached files' }));
     // The user's own PDF opens in a tab from the mail it was sent with.
     expect(list.getByRole('link', { name: 'Nitin CV.pdf' })).toHaveAttribute(
