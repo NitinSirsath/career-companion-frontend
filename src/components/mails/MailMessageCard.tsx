@@ -1,6 +1,12 @@
 import { useState } from 'react';
 import { format, isThisYear, isToday } from 'date-fns';
-import { ChevronDownIcon, ChevronRightIcon, ChevronUpIcon, DownloadIcon } from 'lucide-react';
+import {
+  ChevronDownIcon,
+  ChevronRightIcon,
+  ChevronUpIcon,
+  DownloadIcon,
+  ExternalLinkIcon,
+} from 'lucide-react';
 import { AiIcon } from '../ui/ai-icon';
 import { attachmentUrl } from '../../api/mailbox';
 import type { ConversationDetail, ConversationMail } from '../../contracts/conversation';
@@ -13,6 +19,7 @@ import {
   parseSender,
   recipientLine,
 } from '../../lib/mails';
+import { opensInTab } from '../../lib/replyFiles';
 import { cn } from '../../lib/utils';
 import { AnalyzedBy } from '../ai/AnalyzedBy';
 import { useIsPhone } from '../layout/useIsPhone';
@@ -22,24 +29,31 @@ import { Tag } from '../ui/tag';
 import { MailBody } from './MailBody';
 import { ValueParts } from './ValueParts';
 
-/** Attached files as chips that download: a file from a sender is never opened in the app. */
+/**
+ * Attached files as chips that download. The user's own PDF or picture opens in a new tab instead
+ * (owner, 11 Dec 2026); a file from a sender is never opened in the app.
+ */
 function Attachments({ message }: { message: MailMessage }) {
   return (
     <ul className="flex flex-wrap gap-2" aria-label="Attachments">
-      {message.attachments.map((attachment) => (
-        <li key={attachment.partId}>
-          <a
-            href={attachmentUrl(message.id, attachment.partId)}
-            download
-            aria-label={`Download ${attachment.filename}`}
-            className="inline-flex h-8 items-center gap-2 bg-surface-selected px-3 text-sm text-text-primary transition-colors duration-70 ease-standard hover:bg-layer-hover"
-          >
-            <span className="max-w-64 truncate">{attachment.filename}</span>
-            <span className="text-xs text-text-secondary">{attachmentInfo(attachment)}</span>
-            <DownloadIcon size={16} aria-hidden="true" />
-          </a>
-        </li>
-      ))}
+      {message.attachments.map((attachment) => {
+        const open = opensInTab(attachment.filename, message.sentByUser);
+        const Icon = open ? ExternalLinkIcon : DownloadIcon;
+        return (
+          <li key={attachment.partId}>
+            <a
+              href={attachmentUrl(message.id, attachment.partId, open)}
+              {...(open ? { target: '_blank', rel: 'noreferrer' } : { download: true })}
+              aria-label={`${open ? 'Open' : 'Download'} ${attachment.filename}`}
+              className="inline-flex h-8 items-center gap-2 bg-surface-selected px-3 text-sm text-text-primary transition-colors duration-70 ease-standard hover:bg-layer-hover"
+            >
+              <span className="max-w-64 truncate">{attachment.filename}</span>
+              <span className="text-xs text-text-secondary">{attachmentInfo(attachment)}</span>
+              <Icon size={16} aria-hidden="true" />
+            </a>
+          </li>
+        );
+      })}
     </ul>
   );
 }

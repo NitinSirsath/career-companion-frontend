@@ -60,22 +60,25 @@ function improveBody(doc: DraftDoc | null, how: ReplyImproveStyle) {
 export function useReplyAiParts(
   ai: ReplyAi | undefined,
   phone: boolean,
-  text: { get: () => DraftDoc | null; empty: boolean },
+  /** The reply: its text, and the names of its files, so a draft says "attached" only then. */
+  reply: { get: () => DraftDoc | null; empty: boolean; files: readonly string[] },
   draft: ReturnType<typeof useAiDraft>,
 ) {
   const help = useReplyAi(ai, draft);
+  const write = (body: ReplyDraftRequest) =>
+    help.ask(reply.files.length ? { ...body, files: [...reply.files] } : body);
   const pick = (how: ReplyImproveStyle) => {
-    const body = improveBody(text.get(), how);
+    const body = improveBody(reply.get(), how);
     if (body) help.ask(body);
     else showToast('This reply is too long for the AI to improve.');
   };
   const improve =
-    ai && !help.notSetUp && !text.empty && !draft.writing ? (
+    ai && !help.notSetUp && !reply.empty && !draft.writing ? (
       <ImproveMenu phone={phone} onPick={pick} />
     ) : null;
   const start =
-    ai && text.empty ? (
-      <AiStart ai={ai} notSetUp={help.notSetUp} phone={phone} onAsk={help.ask} />
+    ai && reply.empty ? (
+      <AiStart ai={ai} notSetUp={help.notSetUp} phone={phone} onAsk={write} />
     ) : null;
   return { problem: help.problem, improve, start };
 }
