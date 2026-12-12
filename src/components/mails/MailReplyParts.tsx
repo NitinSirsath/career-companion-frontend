@@ -15,7 +15,7 @@ import { Spinner } from '../ui/spinner';
  * A send that went wrong: not confirmed, or not sent. A sent reply is confirmed by the toast alone,
  * so the box does not say it twice.
  */
-export function ReplyOutcome({ problem }: { problem: ReplyProblem | null })
+export function ReplyOutcome({ problem }: { problem: ReplyProblem | null }) {
   if (problem?.kind === 'unconfirmed')
     return (
       <InlineNotification kind="error" title="Could not confirm that your reply was sent.">
