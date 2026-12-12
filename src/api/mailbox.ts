@@ -4,9 +4,11 @@ import { conversationKeys } from './conversations';
 import { OFFLINE_REPLY } from '../lib/offline';
 import {
   ListMailboxThreadsResponseSchema,
+  ListSentFilesResponseSchema,
   MailThreadSchema,
   SendMailReplyResponseSchema,
   type ListMailboxThreadsResponse,
+  type ListSentFilesResponse,
   type MailThread,
   type SendMailReplyRequest,
   type SendMailReplyResponse,
@@ -14,12 +16,17 @@ import {
 
 /** The backend gives Gmail 20 seconds to answer; wait a little longer than that. */
 const MAILBOX_TIMEOUT_MS = 25_000;
-/** A reply reads the conversation (20 seconds) and then sends (30 seconds); wait past both. */
+/**
+ * A reply reads the conversation (20 seconds) and then sends (30 seconds, or 60 with files);
+ * wait past both. Files also take time to go up.
+ */
 const SEND_REPLY_TIMEOUT_MS = 60_000;
+const SEND_FILES_TIMEOUT_MS = 120_000;
 
 export const mailboxKeys = {
   threads: (pageToken: string | null) => ['mailbox', 'threads', pageToken] as const,
   thread: (threadId: string) => ['mailbox', 'thread', threadId] as const,
+  sentFiles: ['mailbox', 'sentFiles'] as const,
 };
 
 export async function listMailboxThreads(
@@ -51,14 +58,24 @@ export async function sendMailReply(
       `/api/mailbox/threads/${encodeURIComponent(threadId)}/replies`,
       input,
       undefined,
-      SEND_REPLY_TIMEOUT_MS,
+      input.files || input.sentFiles ? SEND_FILES_TIMEOUT_MS : SEND_REPLY_TIMEOUT_MS,
     ),
   );
 }
 
-/** Always a file download: the backend never lets the browser show an attached file. */
-export const attachmentUrl = (messageId: string, partId: string): string =>
-  `/api/mailbox/messages/${encodeURIComponent(messageId)}/attachments/${encodeURIComponent(partId)}`;
+/**
+ * One attached file: a download. With `view`, the user's own PDF or picture opens in the tab
+ * instead (`opensInTab`); the backend keeps any other file a download.
+ */
+export const attachmentUrl = (messageId: string, partId: string, view = false): string =>
+  `/api/mailbox/messages/${encodeURIComponent(messageId)}/attachments/${encodeURIComponent(partId)}${view ? '?view=1' : ''}`;
+
+/** "Your files": what the user sent before, read from Gmail's Sent folder each time. */
+export async function listSentFiles(signal?: AbortSignal): Promise<ListSentFilesResponse> {
+  return ListSentFilesResponseSchema.parse(
+    await api.get<unknown>('/api/mailbox/sent-files', { signal }, MAILBOX_TIMEOUT_MS),
+  );
+}
 
 /**
  * Mail is read live from Gmail and never kept: nothing stays in the cache once the page is left,
@@ -70,6 +87,16 @@ export function useMailboxThreads(pageToken: string | null) {
   return useQuery({
     queryKey: mailboxKeys.threads(pageToken),
     queryFn: ({ signal }) => listMailboxThreads(pageToken, signal),
+    ...LIVE_READ,
+  });
+}
+
+/** Read when the reply box asks for it; like all mail, it is not kept once the box is gone. */
+export function useSentFiles(enabled: boolean) {
+  return useQuery({
+    queryKey: mailboxKeys.sentFiles,
+    queryFn: ({ signal }) => listSentFiles(signal),
+    enabled,
     ...LIVE_READ,
   });
 }
@@ -133,8 +160,9 @@ export function useSendMailReply(threadId: string) {
       if (isApiError(error) && error.code === 'GMAIL_SEND_NOT_ALLOWED')
         void queryClient.invalidateQueries({ queryKey: GMAIL_STATUS_KEY });
     },
-    onSettled: () => {
+    onSettled: (_data, _error, input) => {
       void queryClient.invalidateQueries({ queryKey: mailboxKeys.thread(threadId) });
+      if (input.files) void queryClient.invalidateQueries({ queryKey: mailboxKeys.sentFiles });
       // A sent reply turns the conversation's request to "Replied".
       void queryClient.invalidateQueries({ queryKey: conversationKeys.all });
     },
