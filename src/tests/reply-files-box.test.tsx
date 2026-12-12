@@ -132,3 +132,89 @@ describe('files on a reply (owner, 11 Dec 2026)', () => {
     expect(sent()[0][3]).toBe(120_000);
     await waitFor(() => expect(form.queryByRole('list', { name: 'Attached files' })).toBeNull());
   });
+
+  it('sends once when Send is pressed twice while the files are read', async () => {
+    show('/mails/thread-1');
+    const form = await box();
+    await writeReply(form, 'Hi Priya, my CV is attached.');
+    pick(pdf('CV.pdf'));
+    await form.findByRole('list', { name: 'Attached files' });
+    const send = form.getByRole('button', { name: 'Send reply' });
+    fireEvent.click(send);
+    fireEvent.click(send);
+    await waitFor(() => expect(sent()).toHaveLength(1));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(sent()).toHaveLength(1);
+  });
+
+  it('attaches a file sent before in one click, by its sent mail', async () => {
+    sentFiles = [sentCv];
+    show('/mails/thread-1');
+    const form = await box();
+    await writeReply(form, 'Hi Priya, here it is.');
+    fireEvent.click(await form.findByRole('button', { name: 'Attach files' }));
+    expect(await screen.findByText('Sent before')).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: /From this computer/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('menuitem', { name: /Nitin CV\\.pdf/ }));
+    const list = within(await form.findByRole('list', { name: 'Attached files' }));
+    // The user's own PDF opens in a tab from the mail it was sent with.
+    expect(list.getByRole('link', { name: 'Nitin CV.pdf' })).toHaveAttribute(
+      'href',
+      '/api/mailbox/messages/sent-9/attachments/1?view=1',
+    );
+    fireEvent.click(form.getByRole('button', { name: 'Send reply' }));
+    await waitFor(() => expect(sent()).toHaveLength(1));
+    expect(sent()[0][1]).toMatchObject({ sentFiles: [{ messageId: 'sent-9', partId: '1' }] });
+    expect(sent()[0][1]).not.toHaveProperty('files');
+  });
+
+  it('opens the device picker at once when nothing was sent before', async () => {
+    show('/mails/thread-1');
+    const form = await box();
+    await waitFor(() =>
+      expect(api.get).toHaveBeenCalledWith(SENT_FILES_PATH, expect.anything(), 25_000),
+    );
+    const input = document.querySelector<HTMLInputElement>('form input[type="file"]');
+    const click = vi.spyOn(input as HTMLInputElement, 'click');
+    fireEvent.click(form.getByRole('button', { name: 'Attach files' }));
+    expect(click).toHaveBeenCalled();
+    expect(screen.queryByText('Sent before')).not.toBeInTheDocument();
+  });
+
+  it('refuses files it cannot send, and a sixth file, and says why', async () => {
+    show('/mails/thread-1');
+    const form = await box();
+    pick(new File(['MZ'], 'setup.exe'));
+    expect(await form.findByRole('alert')).toHaveTextContent(FILE_TYPE_PROBLEM);
+    expect(form.queryByRole('list', { name: 'Attached files' })).toBeNull();
+    pick(...['a', 'b', 'c', 'd', 'e', 'f'].map((name) => pdf(`${name}.pdf`)));
+    expect(await form.findByRole('alert')).toHaveTextContent(FILE_COUNT_PROBLEM);
+    pick(...['a', 'b', 'c', 'd', 'e'].map((name) => pdf(`${name}.pdf`)));
+    const list = within(await form.findByRole('list', { name: 'Attached files' }));
+    expect(list.getAllByRole('listitem')).toHaveLength(5);
+    fireEvent.click(list.getByRole('button', { name: 'Remove c.pdf' }));
+    expect(list.getAllByRole('listitem')).toHaveLength(4);
+  });
+
+  it('warns when the reply says a file is attached but none is', async () => {
+    show('/mails/thread-1');
+    const form = await box();
+    await writeReply(form, 'Please find my CV attached.');
+    expect(await screen.findByText(FORGOT_FILE_NOTE)).toBeInTheDocument();
+    pick(pdf('CV.pdf'));
+    await waitFor(() => expect(screen.queryByText(FORGOT_FILE_NOTE)).toBeNull());
+  });
+
+  it('tells the AI the names of the attached files, never their contents', async () => {
+    post.mockImplementation(async () => ({ text: 'Hi', doc: null, model: 'GPT-6 Luna' }));
+    show('/mails/thread-1');
+    const form = await box();
+    pick(pdf('CV.pdf'));
+    await form.findByRole('list', { name: 'Attached files' });
+    const help = within(await form.findByRole('group', { name: 'Start with AI' }));
+    fireEvent.click(help.getByRole('button', { name: 'Write with AI' }));
+    await waitFor(() =>
+      expect(post).toHaveBeenCalledWith(DRAFT_PATH, { files: ['CV.pdf'] }, undefined, 100_000),
+    );
+  });
+});
