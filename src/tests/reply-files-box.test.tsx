@@ -218,3 +218,23 @@ describe('files on a reply (owner, 11 Dec 2026)', () => {
     );
   });
 });
+
+describe('files on the mails of a conversation', () => {
+  it("opens the user's own PDF in a tab; a sender's file only downloads", async () => {
+    const file = { partId: '2', filename: 'CV.pdf', mimeType: 'application/pdf', size: 2048 };
+    thread = {
+      ...thread,
+      messages: [
+        makeMailMessage({ id: 'from-them', attachments: [file] }),
+        makeMailMessage({ id: 'from-me', sentByUser: true, attachments: [file] }),
+      ],
+    };
+    show('/mails/thread-1');
+    const own = await screen.findByRole('link', { name: 'Open CV.pdf' });
+    expect(own).toHaveAttribute('href', '/api/mailbox/messages/from-me/attachments/2?view=1');
+    expect(own).toHaveAttribute('target', '_blank');
+    const theirs = screen.getByRole('link', { name: 'Download CV.pdf' });
+    expect(theirs).toHaveAttribute('href', '/api/mailbox/messages/from-them/attachments/2');
+    expect(theirs).toHaveAttribute('download');
+  });
+});
