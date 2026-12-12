@@ -56,6 +56,7 @@ const box = async () => {
   return within(await screen.findByRole('form', { name: 'Reply' }));
 };
 
+/** The device's file picker: the hidden input the paperclip opens. */
 const pick = (...files: File[]) => {
   const input = document.querySelector<HTMLInputElement>('form input[type="file"]');
   if (!input) throw new Error('No file picker');
