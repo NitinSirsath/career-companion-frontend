@@ -2,10 +2,16 @@ import { useState } from 'react';
 import { Menu } from '@base-ui/react/menu';
 import { Navigate, useParams } from '@tanstack/react-router';
 import { EllipsisIcon } from 'lucide-react';
-import { useAdminOverview, useResumeAccount, useSuspendAccount } from '../../api/admin';
-import { isApiError } from '../../api/client';
+import {
+  problem,
+  useAdminOverview,
+  useReadWaiting,
+  useResumeAccount,
+  useSuspendAccount,
+} from '../../api/admin';
 import { SUSPEND_REASON_MAX_LENGTH, type AdminAccount } from '../../contracts/admin';
 import { whenLabel } from '../../lib/admin';
+import { readWaitingResult } from '../../lib/adminAI';
 import { accountCrumb, accountFacts, accountName } from '../../lib/adminPhone';
 import { cn } from '../../lib/utils';
 import { TopBarActions } from '../layout/Breadcrumb';
@@ -18,11 +24,6 @@ import { SectionError } from '../ui/section-error';
 import { POPUP_CLASS, ITEM_CLASS } from '../ui/select';
 import { Sheet } from '../ui/sheet';
 import { SkeletonList } from '../ui/skeleton';
-
-const problem = (err: unknown) =>
-  isApiError(err) && err.kind === 'http' && err.status !== undefined && err.status < 500
-    ? err.message
-    : 'This did not go through. Try again.';
 
 /**
  * Suspend, on phones (mock `PHONE-LINEAR-mock/` screen 15): a floating sheet; the reason is
@@ -137,6 +138,22 @@ function Suspension({ account }: { account: AdminAccount }) {
   );
 }
 
+/** Read waiting mails, as a blue row, while the account has some (owner, 13 Dec 2026). */
+function WaitingMails({ account }: { account: AdminAccount }) {
+  const read = useReadWaiting();
+  if (!account.waitingMails || account.suspension) return null;
+  let detail: string | undefined;
+  if (read.error) detail = problem(read.error);
+  else if (read.data) detail = readWaitingResult(read.data.offered);
+  return (
+    <PlainSection label="Waiting for the AI" className="mt-5">
+      <PlainRow onClick={() => read.mutate(account.id)} tone="blue" detail={detail}>
+        {read.isPending ? 'Sending…' : 'Read waiting mails now'}
+      </PlainRow>
+    </PlainSection>
+  );
+}
+
 /**
  * One account, on phones (owner, 18 Nov 2026, mock `PHONE-LINEAR-mock/` screen 15): laid out like
  * a mail, with a grey line, the big name and the facts as pills. ··· › Suspend opens a sheet.
@@ -184,6 +201,7 @@ export function PhoneAccountPage({ accountId }: { accountId: string }) {
         ))}
       </ul>
       <Suspension account={account} />
+      <WaitingMails account={account} />
       <SuspendSheet account={account} open={suspending} onOpenChange={setSuspending} />
     </div>
   );
