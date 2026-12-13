@@ -226,3 +226,90 @@ describe('on laptops', () => {
       expect(api.post).toHaveBeenCalledWith('/api/admin/free-ai/switch', { off: false }),
     );
   });
+
+  it('shows no switch while the server has the free AI off', async () => {
+    current = overview({ freeAI: { onServer: false, switchedOff: false } });
+    show();
+    const panel = await screen.findByRole('region', { name: 'Free AI' });
+    expect(within(panel).getByText('Off on the server')).toBeInTheDocument();
+    expect(within(panel).queryByRole('button')).toBeNull();
+  });
+
+  it("sends one account's waiting mails to the AI from the accounts table", async () => {
+    current = overview({
+      accounts: [ME, account({ waitingMails: 3, oldestWaitingAt: minutesAgo(2) })],
+    });
+    vi.mocked(api.post).mockResolvedValue({
+      account: account({ waitingMails: 3, oldestWaitingAt: minutesAgo(2) }),
+      offered: 3,
+    });
+    show();
+    expect(await screen.findByText('3 waiting')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Read now' }));
+    await waitFor(() =>
+      expect(api.post).toHaveBeenCalledWith(`/api/admin/accounts/${PRIYA_ID}/read-waiting`),
+    );
+    expect(await screen.findByRole('button', { name: 'Sent 3' })).toHaveAttribute(
+      'title',
+      'Sent 3 mails to the AI.',
+    );
+  });
+});
+
+describe('on phones', () => {
+  beforeEach(() => {
+    setWidth(390);
+    vi.mocked(api.getGmailStatus).mockResolvedValue({
+      connected: true,
+      gmailEmail: 'me@example.com',
+      status: 'CONNECTED',
+      syncStatus: 'IDLE',
+      lastSyncedAt: null,
+      canSend: true,
+    });
+    vi.mocked(api.listIntegrationTokens).mockResolvedValue({
+      items: [],
+      metadata: { limit: 20, offset: 0, nextOffset: null },
+    });
+  });
+
+  it('shows the free AI state on its row and tries it again on Admin › Free AI', async () => {
+    current = overview({ freeAIPauses: [PAUSE] });
+    // As the server does: the pause has ended when the page asks again.
+    vi.mocked(api.post).mockImplementation(async () => {
+      current = overview();
+      return { accounts: 0 };
+    });
+    show();
+    const row = await screen.findByRole('link', { name: /^Free AI/ });
+    expect(within(row).getByText('Paused for everyone')).toBeInTheDocument();
+
+    cleanup();
+    show('/admin/money');
+    fireEvent.click(await screen.findByRole('button', { name: 'Try free AI now' }));
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/api/admin/free-ai/retry'));
+    expect(await screen.findByText('Tried again. No mails were waiting.')).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Try free AI now' })).not.toBeInTheDocument(),
+    );
+    expect(screen.getByText('Tried again. No mails were waiting.')).toBeInTheDocument();
+  });
+
+  it("an account's page shows its waiting mails and reads them now", async () => {
+    current = overview({
+      accounts: [ME, account({ waitingMails: 2, oldestWaitingAt: minutesAgo(3) })],
+    });
+    vi.mocked(api.post).mockResolvedValue({
+      account: account({ waitingMails: 2, oldestWaitingAt: minutesAgo(3) }),
+      offered: 0,
+    });
+    show(`/admin/accounts/${PRIYA_ID}`);
+    const facts = await screen.findByRole('list', { name: 'Facts' });
+    expect(within(facts).getByText('2 waiting for the AI')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Read waiting mails now' }));
+    await waitFor(() =>
+      expect(api.post).toHaveBeenCalledWith(`/api/admin/accounts/${PRIYA_ID}/read-waiting`),
+    );
+    expect(await screen.findByText(/^None could go now/)).toBeInTheDocument();
+  });
+});
