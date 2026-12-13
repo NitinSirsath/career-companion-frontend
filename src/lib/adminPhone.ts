@@ -53,7 +53,7 @@ export function accountCrumb(account: AdminAccount) {
 
 export type FactTone = 'plain' | 'red';
 
-/** The account page's facts as pills: Gmail, AI, limits, mails and applications. */
+/** The account page's facts as pills: Gmail, AI, limits, mails, waiting mails and applications. */
 export function accountFacts(
   account: AdminAccount,
 ): { key: string; text: string; tone: FactTone }[] {
@@ -88,6 +88,12 @@ export function accountFacts(
     text: `${count(account.mailsChecked30d)} mails · 30 days`,
     tone: 'plain',
   });
+  if (account.waitingMails > 0)
+    facts.push({
+      key: 'waiting',
+      text: `${count(account.waitingMails)} waiting for the AI`,
+      tone: 'plain',
+    });
   facts.push({
     key: 'applications',
     text: `${count(account.applications)} ${account.applications === 1 ? 'application' : 'applications'}`,
