@@ -39,7 +39,7 @@ export function AdminMoneyPage() {
     <div className="flex flex-col">
       <PhoneTitle size="bar">Free AI</PhoneTitle>
       {overview.data && <PhoneFreeAI overview={overview.data} />}
-      <PlainSection label="Free AI on OpenRouter" className={overview.data ? undefined : 'mt-3'>
+      <PlainSection label="Free AI on OpenRouter" className={overview.data ? undefined : 'mt-3'}>
         <MoneyRows />
       </PlainSection>
       <PlainSection
