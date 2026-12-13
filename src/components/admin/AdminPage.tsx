@@ -101,7 +101,7 @@ function LookRow({ item }: { item: LookItem }) {
           </p>
         )}
       </div>
-      {item.resume && <ResumeButton account={item.resume.account} link />
+      {item.resume && <ResumeButton account={item.resume.account} link />}
       {item.retryFreeAI && <TryFreeAIButton />}
     </li>
   );
