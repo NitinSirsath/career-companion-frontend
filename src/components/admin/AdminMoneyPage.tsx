@@ -7,6 +7,7 @@ import { PhoneTitle } from '../phone/PhoneTitle';
 import { SectionError } from '../ui/section-error';
 import { SkeletonList } from '../ui/skeleton';
 import { CallsChart } from './AdminPage';
+import { PhoneFreeAI } from './FreeAIControls';
 
 /** Today, this month and what is left, as plain rows. */
 function MoneyRows() {
@@ -28,15 +29,17 @@ function MoneyRows() {
 }
 
 /**
- * Free AI money, on phones (Admin › Free AI money): what the free AI cost on OpenRouter, and AI
- * calls per day for all accounts. On laptops both sit on the Admin page itself.
+ * The free AI, on phones (Admin › Free AI): its state with Try free AI now and its switch (owner,
+ * 13 Dec 2026), what it cost on OpenRouter, and AI calls per day for all accounts. On laptops all of
+ * it sits on the Admin page itself.
  */
 export function AdminMoneyPage() {
   const overview = useAdminOverview();
   return (
     <div className="flex flex-col">
-      <PhoneTitle size="bar">Free AI money</PhoneTitle>
-      <PlainSection label="Free AI on OpenRouter" className="mt-3">
+      <PhoneTitle size="bar">Free AI</PhoneTitle>
+      {overview.data && <PhoneFreeAI overview={overview.data} />}
+      <PlainSection label="Free AI on OpenRouter" className={overview.data ? undefined : 'mt-3'>
         <MoneyRows />
       </PlainSection>
       <PlainSection
