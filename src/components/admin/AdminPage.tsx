@@ -21,6 +21,7 @@ import { SkeletonList } from '../ui/skeleton';
 import { AdminAccounts, ResumeButton } from './AdminAccounts';
 import { AdminInvites } from './AdminInvites';
 import { AdminMessages } from './AdminMessages';
+import { FreeAIPanel, TryFreeAIButton } from './FreeAIControls';
 import { PhoneAdmin } from './PhoneAdmin';
 
 /** A small grey heading over a part of the page (laptop v2, owner 18 Nov 2026). */
@@ -85,7 +86,7 @@ function Numbers({ overview }: { overview: AdminOverview }) {
   );
 }
 
-/** One thing to look at: a ring, its title and grey detail, and Resume for a resume request. */
+/** One thing to look at: a ring, its title and grey detail, and Resume or Try now. */
 function LookRow({ item }: { item: LookItem }) {
   return (
     <li className="flex items-start gap-3 border-b border-border-subtle px-2.5 py-2.5 text-sm">
@@ -100,7 +101,8 @@ function LookRow({ item }: { item: LookItem }) {
           </p>
         )}
       </div>
-      {item.resume && <ResumeButton account={item.resume.account} link />}
+      {item.resume && <ResumeButton account={item.resume.account} link />
+      {item.retryFreeAI && <TryFreeAIButton />}
     </li>
   );
 }
@@ -109,7 +111,8 @@ function NeedsALook({ items }: { items: LookItem[] }) {
   if (!items.length)
     return (
       <p className="border-b border-border-subtle px-2.5 py-2.5 text-sm text-text-secondary">
-        All good. No paused AI, failing syncs, unread mails, key problems or limits reached.
+        All good. No paused AI, waiting mails, failing syncs, unread mails, key problems or limits
+        reached.
       </p>
     );
   return (
@@ -334,6 +337,7 @@ export function MoneyLine({
 /**
  * The Admin page (owner, 18 Nov 2026, approved mock `ADMIN-PANEL-mock/`): how full the beta is,
  * what needs a look, every account with Suspend and Resume, and AI use with the free AI money.
+ * The free AI panel tries the free AI again or switches it off (owner, 13 Dec 2026).
  * Account facts and counts only, never anyone's mail. Only for ADMIN_EMAILS.
  */
 export function AdminPage() {
@@ -379,6 +383,7 @@ export function AdminPage() {
           </div>
           <div className="flex flex-col gap-3 lg:sticky lg:top-20">
             <AdminMessages accounts={data.accounts} />
+            <FreeAIPanel overview={data} />
             <MoneyLine money={money.data} loading={money.isLoading} />
           </div>
         </div>
