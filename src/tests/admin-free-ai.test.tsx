@@ -133,3 +133,96 @@ describe('the words', () => {
     expect(paused.detail).toContain('tries again by itself');
     expect(freeAIStatus(overview())).toMatchObject({ label: 'On', canRetry: false });
   });
+
+  it('counts the waiting mails, and says what the buttons did', () => {
+    expect(waitingSummary([account()])).toBe('No mails wait for the AI.');
+    expect(
+      waitingSummary([account({ waitingMails: 1 }), account({ id: 'x', waitingMails: 37 })]),
+    ).toBe('38 mails wait for the AI in 2 accounts.');
+    expect(waitingSummary([account({ waitingMails: 1 })])).toBe(
+      '1 mail waits for the AI in 1 account.',
+    );
+    expect(retryResult(0)).toBe('Tried again. No mails were waiting.');
+    expect(retryResult(2)).toBe('Tried again. The waiting mails of 2 accounts are being read.');
+    expect(readWaitingResult(1)).toBe('Sent 1 mail to the AI.');
+    expect(readWaitingResult(0)).toMatch(/^None could go now/);
+  });
+
+  it('lists mails waiting over half an hour under Needs a look, and a pause with Try now', () => {
+    const fresh = account({ waitingMails: 3, oldestWaitingAt: minutesAgo(5) });
+    expect(needsALook(overview({ accounts: [fresh] }), undefined, NOW)).toEqual([]);
+    const stuck = account({ waitingMails: 38, oldestWaitingAt: minutesAgo(90) });
+    const items = needsALook(
+      overview({ accounts: [stuck], freeAIPauses: [PAUSE] }),
+      undefined,
+      NOW,
+    );
+    expect(items.map((item) => [item.title, !!item.retryFreeAI])).toEqual([
+      ['Free AI paused for everyone', true],
+      ['38 mails waiting for the AI · 1 account', false],
+    ]);
+    expect(items[1].detail).toMatch(/^priya@example\.com \(38, since /);
+  });
+
+  it('shows "switched off" instead of a pause while the owner has the free AI off', () => {
+    const items = needsALook(
+      overview({ freeAI: { onServer: true, switchedOff: true }, freeAIPauses: [PAUSE] }),
+      undefined,
+      NOW,
+    );
+    expect(items.map((item) => item.title)).toEqual(['Free AI switched off']);
+    expect(
+      needsALook(
+        overview({ freeAI: { onServer: false, switchedOff: false }, freeAIPauses: [PAUSE] }),
+        undefined,
+        NOW,
+      ),
+    ).toEqual([]);
+  });
+});
+
+describe('on laptops', () => {
+  it('tries the free AI again from the panel, and says what it did', async () => {
+    current = overview({
+      freeAIPauses: [PAUSE],
+      accounts: [ME, account({ waitingMails: 38, oldestWaitingAt: minutesAgo(90) })],
+    });
+    vi.mocked(api.post).mockResolvedValue({ accounts: 1 });
+    show();
+    const panel = await screen.findByRole('region', { name: 'Free AI' });
+    expect(within(panel).getByText('Paused for everyone')).toBeInTheDocument();
+    expect(within(panel).getByText('38 mails wait for the AI in 1 account.')).toBeInTheDocument();
+    // The pause row under Needs a look has its own Try now.
+    expect(screen.getByRole('button', { name: 'Try now' })).toBeInTheDocument();
+    fireEvent.click(within(panel).getByRole('button', { name: 'Try free AI now' }));
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/api/admin/free-ai/retry'));
+    expect(
+      await within(panel).findByText('Tried again. The waiting mails of 1 account are being read.'),
+    ).toBeInTheDocument();
+  });
+
+  it('asks before it turns the free AI off, and turns it on at once', async () => {
+    vi.mocked(api.post).mockResolvedValue({ onServer: true, switchedOff: true });
+    show();
+    const panel = await screen.findByRole('region', { name: 'Free AI' });
+    expect(within(panel).queryByRole('button', { name: 'Try free AI now' })).toBeNull();
+    fireEvent.click(within(panel).getByRole('button', { name: 'Turn off' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Turn the free AI off?' });
+    expect(within(dialog).getByText(/The mails of the 2 accounts on it wait/)).toBeInTheDocument();
+    expect(api.post).not.toHaveBeenCalled();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Turn off' }));
+    await waitFor(() =>
+      expect(api.post).toHaveBeenCalledWith('/api/admin/free-ai/switch', { off: true }),
+    );
+
+    cleanup();
+    current = overview({ freeAI: { onServer: true, switchedOff: true } });
+    vi.mocked(api.post).mockClear().mockResolvedValue({ onServer: true, switchedOff: false });
+    show();
+    const off = await screen.findByRole('region', { name: 'Free AI' });
+    expect(within(off).getByText('Switched off')).toBeInTheDocument();
+    fireEvent.click(within(off).getByRole('button', { name: 'Turn on' }));
+    await waitFor(() =>
+      expect(api.post).toHaveBeenCalledWith('/api/admin/free-ai/switch', { off: false }),
+    );
+  });
