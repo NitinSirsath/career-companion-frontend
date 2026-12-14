@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, isApiError } from './client';
-import { conversationKeys } from './conversations';
+import { conversationKeys, refreshDomain } from './conversations';
 import { OFFLINE_REPLY } from '../lib/offline';
 import {
   ListMailboxThreadsResponseSchema,
@@ -101,12 +101,28 @@ export function useSentFiles(enabled: boolean) {
   });
 }
 
-export function useMailThread(threadId: string) {
+/**
+ * The one read of a thread that every part of the page shares. A read that noted a reply the user
+ * wrote in Gmail itself may have taken the conversation out of Needs action, so the app's data is
+ * read again; that never reads the thread again. The read is not cancelled when the page lets go
+ * of it: the reply is noted by the first read that reaches the server, and only its answer says so.
+ */
+function useThreadRead(threadId: string, enabled: boolean) {
+  const queryClient = useQueryClient();
   return useQuery({
     queryKey: mailboxKeys.thread(threadId),
-    queryFn: ({ signal }) => readMailThread(threadId, signal),
+    queryFn: async () => {
+      const thread = await readMailThread(threadId);
+      if (thread.repliesNoted > 0) refreshDomain(queryClient);
+      return thread;
+    },
+    enabled,
     ...LIVE_READ,
   });
+}
+
+export function useMailThread(threadId: string) {
+  return useThreadRead(threadId, true);
 }
 
 /**
@@ -116,12 +132,7 @@ export function useMailThread(threadId: string) {
  * so the page asks Gmail once.
  */
 export function useCanReply(threadId: string | null): boolean {
-  const { data } = useQuery({
-    queryKey: mailboxKeys.thread(threadId ?? ''),
-    queryFn: ({ signal }) => readMailThread(threadId ?? '', signal),
-    enabled: !!threadId,
-    ...LIVE_READ,
-  });
+  const { data } = useThreadRead(threadId ?? '', !!threadId);
   return !!threadId && data?.canReply !== false;
 }
 
