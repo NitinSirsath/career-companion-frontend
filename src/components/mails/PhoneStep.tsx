@@ -14,6 +14,7 @@ import {
 } from '../../lib/mails';
 import { MISSED, missedNote } from '../../lib/missed';
 import {
+  onLinkedIn,
   stepAction,
   stepLight,
   stepLit,
@@ -115,9 +116,9 @@ function StepActions({ detail, onClose }: { detail: ConversationDetail; onClose:
 }
 
 /** Under the step's actions: why a missed step left the list, else what closes or reopens it. */
-function sheetNote(asked: ConversationRequest): string | null {
+function sheetNote(asked: ConversationRequest, linkedIn: boolean): string | null {
   if (asked.missed) return missedNote(asked.missed);
-  return stepNote(asked, requestPastDue(asked), true) ?? reopenNote(asked);
+  return stepNote(asked, requestPastDue(asked), true, linkedIn) ?? reopenNote(asked);
 }
 
 /** The line on top, or "Probably fake" for a fake offer's safe step. */
@@ -153,7 +154,7 @@ function StepSheet({
   const asked = detail.conversation.request!;
   const fake = fakeOfferStep(detail.conversation);
   const tone = stepTone(asked);
-  const note = fake ? FAKE_OFFER.stepNote : sheetNote(asked);
+  const note = fake ? FAKE_OFFER.stepNote : sheetNote(asked, onLinkedIn(detail));
   return (
     <Sheet open={open} onOpenChange={onOpenChange} title="Next step">
       <div className="flex items-center gap-2">
