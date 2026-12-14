@@ -23,7 +23,14 @@ import {
   scheduleLine,
 } from '../../lib/mails';
 import { MISSED, missedNote } from '../../lib/missed';
-import { stepAction, stepLight, stepLit, stepTone, stepTopLine } from '../../lib/nextStep';
+import {
+  onLinkedIn,
+  stepAction,
+  stepLight,
+  stepLit,
+  stepTone,
+  stepTopLine,
+} from '../../lib/nextStep';
 import { cn } from '../../lib/utils';
 import { useIsPhone } from '../layout/useIsPhone';
 import { Button } from '../ui/button';
@@ -194,9 +201,9 @@ function StepBack({
 }
 
 /** Under the step: why a missed one left the list (and the day), else what closes it. */
-function panelNote(asked: ConversationRequest): string | null {
+function panelNote(asked: ConversationRequest, linkedIn: boolean): string | null {
   if (asked.missed) return missedNote(asked.missed, true);
-  return stepNote(asked, requestPastDue(asked));
+  return stepNote(asked, requestPastDue(asked), false, linkedIn);
 }
 
 /**
@@ -226,7 +233,7 @@ function NextStep({ detail, onReply }: { detail: ConversationDetail; onReply: ()
   const tone = stepTone(asked);
   const lit = stepLit(tone, fake);
   const action = stepAction(detail);
-  const note = fake ? null : panelNote(asked);
+  const note = fake ? null : panelNote(asked, onLinkedIn(detail));
   const setState = (state: 'DONE' | 'OPEN', toast: string) =>
     change.mutate({ emailId: asked.emailId, state }, { onSuccess: () => showToast(toast) });
   const menu = (
