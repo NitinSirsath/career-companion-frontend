@@ -12,6 +12,7 @@ import { useSandboxMailbox } from '../../api/appMode';
 import { useMailThread } from '../../api/mailbox';
 import type { ConversationDetail } from '../../contracts/conversation';
 import { useKeptReply } from '../../lib/keptReply';
+import { LINKEDIN_REPLY, linkedInChat, openLinkedInChat } from '../../lib/linkedInMessage';
 import { NO_REPLY_SHORT } from '../../lib/mailReply';
 import {
   CATEGORY_LABEL,
@@ -198,6 +199,20 @@ function BottomBar({
 }) {
   const kept = useKeptReply(threadId);
   const thread = useMailThread(threadId);
+  const chat = thread.data ? linkedInChat(thread.data.messages) : null;
+  // LinkedIn's mail that someone wrote there (owner, 14 Dec 2026): the field opens the chat.
+  if (thread.data?.canReply === false && chat)
+    return (
+      <PhoneBottomBar label="Mail actions">
+        <BarField
+          icon={<ExternalLinkIcon aria-hidden="true" />}
+          onClick={() => openLinkedInChat(chat)}
+        >
+          {LINKEDIN_REPLY}
+        </BarField>
+        <MailboxCircle threadId={threadId} />
+      </PhoneBottomBar>
+    );
   // Nobody reads mail sent to this address (owner, 26 Nov 2026): no Reply field.
   // The bar only says so, with no glass behind the words, and Open in Gmail stays.
   if (thread.data?.canReply === false)
