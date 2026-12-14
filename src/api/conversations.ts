@@ -131,7 +131,7 @@ export function useWriteReplyDraft(key: string) {
 }
 
 /** A conversation change can move applications, actions and timelines too. */
-function refreshDomain(queryClient: QueryClient) {
+export function refreshDomain(queryClient: QueryClient) {
   for (const key of DOMAIN_QUERY_KEYS) void queryClient.invalidateQueries({ queryKey: [key] });
 }
 
