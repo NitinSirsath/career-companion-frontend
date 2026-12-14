@@ -23,6 +23,8 @@ import { BarField, PhoneBottomBar } from '../phone/BottomBar';
 import { PlainLinkRow, PlainRow, PlainSection } from '../phone/PlainList';
 import { PhoneInvites } from './AdminInvites';
 import { Pagination } from '../ui/pagination';
+import { freeAIStatus } from '../../lib/adminAI';
+import { PhoneTryAction } from './FreeAIControls';
 import { MessageSheet } from './MessageSheet';
 
 /** Four numbers in one line (mock screen 13). */
@@ -78,7 +80,10 @@ function LookRow({ item }: { item: LookItem }) {
           )}
         </>
       }
-      end={item.resume && <ResumeAction account={item.resume.account} />}
+      end={
+        (item.resume && <ResumeAction account={item.resume.account} />) ||
+        (item.retryFreeAI && <PhoneTryAction />)
+      }
     >
       {item.title}
     </PlainRow>
@@ -92,7 +97,8 @@ function NeedsALook({ items }: { items: LookItem[] }) {
         items.map((item) => <LookRow key={item.key} item={item} />)
       ) : (
         <PlainRow>
-          All good. No paused AI, failing syncs, unread mails, key problems or limits reached.
+          All good. No paused AI, waiting mails, failing syncs, unread mails, key problems or limits
+          reached.
         </PlainRow>
       )}
     </PlainSection>
@@ -141,6 +147,16 @@ function Accounts({ accounts }: { accounts: readonly AdminAccount[] }) {
   );
 }
 
+/** The free AI row's grey words: its state unless it is on, then "$3.10 left". */
+function freeAIValue(
+  overview: AdminOverview,
+  money: AdminFreeAIMoney | undefined,
+  loading: boolean,
+): ReactNode {
+  const status = freeAIStatus(overview);
+  return status.tone === 'ok' ? moneyValue(money, loading) : status.label;
+}
+
 /** "$3.10 left", or what is known when there is no limit or no answer. */
 function moneyValue(money: AdminFreeAIMoney | undefined, loading: boolean): ReactNode {
   if (loading) return 'Checking…';
@@ -163,7 +179,7 @@ function MessageBar({ onOpen }: { onOpen: () => void }) {
 
 /**
  * The Admin page on phones (owner, 18 Nov 2026, mock `PHONE-LINEAR-mock/` screen 13): four numbers
- * in one line, then Needs a look, Accounts, Free AI money and Messages as plain rows. "Message to
+ * in one line, then Needs a look, Accounts, Free AI and Messages as plain rows. "Message to
  * everyone" sits in the bottom glass bar and opens the message sheet.
  */
 export function PhoneAdmin({ overview }: { overview: AdminOverview }) {
@@ -178,8 +194,8 @@ export function PhoneAdmin({ overview }: { overview: AdminOverview }) {
       <Accounts accounts={overview.accounts} />
       <PhoneInvites />
       <PlainSection>
-        <PlainLinkRow to="/admin/money" value={moneyValue(money.data, money.isLoading)}>
-          Free AI money
+        <PlainLinkRow to="/admin/money" value={freeAIValue(overview, money.data, money.isLoading)}>
+          Free AI
         </PlainLinkRow>
         <PlainRow
           onClick={() => setWriting(true)}
