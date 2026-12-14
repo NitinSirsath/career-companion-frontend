@@ -47,7 +47,7 @@ const STEP = "Read Priya Nair's message on LinkedIn and reply there.";
 const PHONE_WIDTH = 375;
 const page = <T,>(items: T[]) => ({ items, metadata: { limit: 20, offset: 0, nextOffset: null } });
 
-const asked = (more: Partial<ConversationRequest> = {}) => ({
+const asked = (more: Partial<ConversationRequest> = {}): ConversationRequest => ({
   ...makeConversation().request!,
   text: STEP,
   deadline: null,
