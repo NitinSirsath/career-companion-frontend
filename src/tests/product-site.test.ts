@@ -301,7 +301,7 @@ describe('the changelog', () => {
     const ids = [...doc('changelog').querySelectorAll('article.pr-ent')].map((a) => a.id);
     expect(ids).toEqual(dates.map(anchor));
     expect(new Set(ids).size).toBe(ids.length);
-    expect(ids[0]).toBe('dec-1');
+    expect(ids[0]).toBe('dec-11');
   });
 });
 

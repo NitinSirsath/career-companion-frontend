@@ -31,9 +31,23 @@ vi.mock('../api/client', async (importOriginal) => ({
   },
 }));
 
+// A sent reply is confirmed by a toast, which shows outside the page under test.
+vi.mock('../components/ui/toast', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../components/ui/toast')>()),
+  showToast: vi.fn(),
+}));
+
 import { routeTree } from '../routeTree.gen';
+import { showToast } from '../components/ui/toast';
 import { chooseOption } from './choose';
 import { replyBox, replyDoc, replyWords, writeReply } from './reply-editor';
+
+/** The reply was confirmed once, by the toast, and the box does not say it again. */
+async function confirmedSent(form: ReturnType<typeof within>, note: string) {
+  await waitFor(() => expect(showToast).toHaveBeenCalledWith(note));
+  expect(vi.mocked(showToast).mock.calls.filter(([title]) => title === note)).toHaveLength(1);
+  expect(form.queryByText(note)).not.toBeInTheDocument();
+}
 
 const page = <T,>(items: T[]) => ({ items, metadata: { limit: 20, offset: 0, nextOffset: null } });
 const reply = makeMailMessage({
@@ -789,7 +803,7 @@ describe('replying from the mail details page', () => {
     const reads = threadReads();
     await write(form, 'I am free on Tuesday after 2 PM.');
     fireEvent.click(form.getByRole('button', { name: 'Send reply' }));
-    expect(await form.findByText('Reply sent to Priya Nair.')).toBeInTheDocument();
+    await confirmedSent(form, 'Reply sent to Priya Nair.');
     expect(sent()).toHaveLength(1);
     expect(sent()[0]).toEqual([
       REPLY_PATH,
@@ -845,9 +859,7 @@ describe('replying from the mail details page', () => {
 
       await write(form, 'Tuesday works.');
       fireEvent.click(form.getByRole('button', { name: 'Send reply' }));
-      expect(
-        await form.findByText('Reply sent to Priya Nair, Daniel Okafor and Lena Fischer.'),
-      ).toBeInTheDocument();
+      await confirmedSent(form, 'Reply sent to Priya Nair, Daniel Okafor and Lena Fischer.');
       expect(sent()[0][1]).toEqual({
         replyId: expect.stringMatching(UUID),
         doc: replyDoc('Tuesday works.'),
@@ -870,20 +882,20 @@ describe('replying from the mail details page', () => {
 
       await write(form, 'A question first.');
       fireEvent.click(form.getByRole('button', { name: 'Send reply' }));
-      expect(await form.findByText('Reply sent to Priya Nair.')).toBeInTheDocument();
+      await confirmedSent(form, 'Reply sent to Priya Nair.');
       expect(sent()[0][1]).toEqual({
         replyId: expect.stringMatching(UUID),
         doc: replyDoc('A question first.'),
       });
 
-      // Going back changes the next reply, not the note about the one that was sent.
+      // Going back changes the next reply; the sent one was confirmed for who got it.
       await chooseOption(
         form.getByRole('combobox', { name: 'Who gets this reply' }),
         'Reply to all · 3 people',
       );
       expect(form.getByText('Reply to all · 3 people')).toBeInTheDocument();
       expect(form.getByText('Cc')).toBeInTheDocument();
-      expect(form.getByText('Reply sent to Priya Nair.')).toBeInTheDocument();
+      expect(showToast).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -924,7 +936,7 @@ describe('replying from the mail details page', () => {
     // Sending again is the user's decision, and a new reply.
     sendAnswer = { id: 'sent-2', threadId: 'thread-1', sentAt: '2026-10-11T08:50:00.000Z' };
     fireEvent.click(form.getByRole('button', { name: 'Send again' }));
-    expect(await form.findByText('Reply sent to Priya Nair.')).toBeInTheDocument();
+    await confirmedSent(form, 'Reply sent to Priya Nair.');
     const [first, second] = sent().map(([, body]) => body as { replyId: string; doc: unknown });
     expect(second.doc).toEqual(replyDoc('I am free on Tuesday.'));
     expect(second.replyId).not.toBe(first.replyId);
@@ -948,7 +960,7 @@ describe('replying from the mail details page', () => {
 
     sendAnswer = { id: 'sent-1', threadId: 'thread-1', sentAt: '2026-10-11T08:45:00.000Z' };
     fireEvent.click(form.getByRole('button', { name: 'Send reply' }));
-    expect(await form.findByText('Reply sent to Priya Nair.')).toBeInTheDocument();
+    await confirmedSent(form, 'Reply sent to Priya Nair.');
     const [first, second] = sent().map(([, body]) => (body as { replyId: string }).replyId);
     expect(second).toBe(first);
   });

@@ -11,15 +11,11 @@ import { Spinner } from '../ui/spinner';
 
 /** The small parts of the reply box: what became of a send, Send, who gets the reply, Close. */
 
-/** What became of the last send: sent, not confirmed, or not sent. */
-export function ReplyOutcome({
-  sentNote,
-  problem,
-}: {
-  sentNote: string | null;
-  problem: ReplyProblem | null;
-}) {
-  if (sentNote) return <InlineNotification kind="success">{sentNote}</InlineNotification>;
+/**
+ * A send that went wrong: not confirmed, or not sent. A sent reply is confirmed by the toast alone,
+ * so the box does not say it twice.
+ */
+export function ReplyOutcome({ problem }: { problem: ReplyProblem | null }) {
   if (problem?.kind === 'unconfirmed')
     return (
       <InlineNotification kind="error" title="Could not confirm that your reply was sent.">

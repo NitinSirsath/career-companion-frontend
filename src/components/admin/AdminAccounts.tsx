@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import type { ColumnDef } from '@tanstack/react-table';
-import { useResumeAccount, useSuspendAccount } from '../../api/admin';
-import { isApiError } from '../../api/client';
+import { problem, useReadWaiting, useResumeAccount, useSuspendAccount } from '../../api/admin';
 import { SUSPEND_REASON_MAX_LENGTH, type AdminAccount } from '../../contracts/admin';
 import { clock } from '../../lib/aiLabels';
 import {
@@ -12,6 +11,7 @@ import {
   KEY_PROBLEM,
   whenLabel,
 } from '../../lib/admin';
+import { readWaitingResult, readWaitingShort } from '../../lib/adminAI';
 import { cn } from '../../lib/utils';
 import { Button } from '../ui/button';
 import { DataTable } from '../ui/data-table';
@@ -27,11 +27,6 @@ import { InlineNotification } from '../ui/notification';
 import { Pagination } from '../ui/pagination';
 import { Tag } from '../ui/tag';
 import { Textarea } from '../ui/textarea';
-
-const problem = (err: unknown) =>
-  isApiError(err) && err.kind === 'http' && err.status !== undefined && err.status < 500
-    ? err.message
-    : 'This did not go through. Try again.';
 
 /** The reason is required: the user sees it on their suspended page (owner, 18 Nov 2026). */
 function SuspendDialog({ account, onClose }: { account: AdminAccount; onClose: () => void }) {
@@ -146,17 +141,50 @@ function GmailCell({ account }: { account: AdminAccount }) {
   );
 }
 
-/** The AI in words; a key problem or a reached daily limit in red. */
+function readLabel(pending: boolean, failed: boolean, offered: number | undefined) {
+  if (pending) return 'Sending…';
+  if (failed) return 'Try again';
+  return offered === undefined ? 'Read now' : readWaitingShort(offered);
+}
+
+/**
+ * Sends the account's waiting mails to the AI again (owner, 13 Dec 2026). A blue word under the
+ * waiting count; afterwards it says how many went, and its tooltip says it in full.
+ */
+function ReadWaitingButton({ account }: { account: AdminAccount }) {
+  const read = useReadWaiting();
+  let title = 'Send the waiting mails to the AI now';
+  if (read.error) title = problem(read.error);
+  else if (read.data) title = readWaitingResult(read.data.offered);
+  return (
+    <Button
+      size="sm"
+      variant="ghost"
+      className="h-6 w-fit px-1.5 text-xs"
+      loading={read.isPending}
+      title={title}
+      onClick={() => read.mutate(account.id)}
+    >
+      {readLabel(read.isPending, !!read.error, read.data?.offered)}
+    </Button>
+  );
+}
+
+/** The AI in words; a key problem or a reached daily limit in red; waiting mails with Read now. */
 function AICell({ account }: { account: AdminAccount }) {
   const label = aiLabel(account);
   if (!label) return <span className="text-text-tertiary">Not set up</span>;
   return (
-    <div className="flex min-w-0 flex-col text-text-secondary">
-      <span className="truncate">{label}</span>
+    <div className="flex min-w-0 flex-col items-start text-text-secondary">
+      <span className="max-w-full truncate">{label}</span>
       {account.ai.keyProblem && (
         <span className="text-xs text-danger-text">{KEY_PROBLEM[account.ai.keyProblem]}</span>
       )}
       {account.limitsReached.ai && <span className="text-xs text-danger-text">Daily limit</span>}
+      {account.waitingMails > 0 && (
+        <span className="text-xs">{count(account.waitingMails)} waiting</span>
+      )}
+      {account.waitingMails > 0 && !account.suspension && <ReadWaitingButton account={account} />}
     </div>
   );
 }
@@ -256,6 +284,7 @@ function PhoneAccount({
         {ai ? `${ai} · ` : ''}
         {count(account.mailsChecked30d)} mails · {count(account.applications)}{' '}
         {account.applications === 1 ? 'application' : 'applications'}
+        {account.waitingMails > 0 && ` · ${count(account.waitingMails)} waiting for the AI`}
       </span>
       <div className="mt-1 flex flex-wrap items-center gap-1.5">
         {account.testAccount && <Tag>Test</Tag>}

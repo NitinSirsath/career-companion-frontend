@@ -13,7 +13,13 @@ import { useSendMailReply } from '../../api/mailbox';
 import type { DraftDoc } from '../../contracts/conversation';
 import { keepReply, readKeptReply, useKeptReply } from '../../lib/keptReply';
 import { replyProblem, replySentNote, replyTextProblem } from '../../lib/mailReply';
-import { isEmptyDoc } from '../../lib/replyDoc';
+import { docToMarkdown, isEmptyDoc } from '../../lib/replyDoc';
+import {
+  FILE_READ_PROBLEM,
+  FORGOT_FILE_NOTE,
+  filesForRequest,
+  forgotFile,
+} from '../../lib/replyFiles';
 import { aiDraftNote, type DraftProblem } from '../../lib/replyDraft';
 import { cn } from '../../lib/utils';
 import { useIsPhone } from '../layout/useIsPhone';
@@ -28,9 +34,11 @@ import {
 } from './MailReplyParts';
 import { PhoneReplySlots } from './phoneReplySlots';
 import { ProblemLine, WritingDraft, type ReplyAi } from './ReplyAiHelp';
+import { AttachFiles, ReplyFileList } from './ReplyFiles';
 import type { ReplyEditorHandle } from './RichReplyField';
 import { useAiDraft } from './useAiDraft';
 import { useReplyAiParts } from './useReplyAi';
+import { useReplyFiles, type ReplyFiles } from './useReplyFiles';
 
 // The editor is the largest part of the page's code: it loads when the reply box opens.
 const RichReplyField = lazy(() => import('./RichReplyField'));
@@ -85,13 +93,17 @@ function ReplyNoteText({
   draft,
   empty,
   hint,
+  forgot,
 }: {
   unconfirmed: boolean;
   draft: ReturnType<typeof useAiDraft>;
   empty: boolean;
   hint: string;
+  /** The text says a file is attached, but none is. */
+  forgot: boolean;
 }) {
   if (unconfirmed) return 'Your text is kept on this device until you send or discard it.';
+  if (forgot) return <span className="text-warning">{FORGOT_FILE_NOTE}</span>;
   if (!draft.done || draft.writing || empty) return hint;
   return (
     <>
@@ -215,6 +227,7 @@ function useReplySend({
   replyCc,
   toAll,
   text,
+  files,
   writing,
   onSending,
 }: {
@@ -223,6 +236,7 @@ function useReplySend({
   replyCc: string[];
   toAll: boolean;
   text: ReturnType<typeof useReplyText>;
+  files: ReplyFiles;
   /** True while the AI writes: the box is locked. */
   writing: boolean;
   onSending?: (doc: DraftDoc | null) => void;
@@ -230,39 +244,58 @@ function useReplySend({
   const [replyId, setReplyId] = useState(() => crypto.randomUUID());
   const send = useSendMailReply(threadId);
   const problem = send.isError ? replyProblem(send.error) : null;
-  const submit = (id: string) => {
-    if (writing) return;
+  // From the first click until the send is over, a second click or ⌘Enter sends nothing: files
+  // are read from the device first, and Send shows busy meanwhile.
+  const busy = useRef(false);
+  const [reading, setReading] = useState(false);
+  const submit = async (id: string) => {
+    if (writing || busy.current) return;
     const doc = text.take();
     if (!doc) return;
+    busy.current = true;
+    setReading(files.files.length > 0);
+    let attached: Awaited<ReturnType<typeof filesForRequest>>;
+    try {
+      // Read from the device only now: a file is never kept.
+      attached = await filesForRequest(files.files);
+    } catch {
+      busy.current = false;
+      files.setProblem(FILE_READ_PROBLEM);
+      return;
+    } finally {
+      setReading(false);
+    }
     onSending?.(doc);
     send.mutate(
-      { replyId: id, doc, ...(toAll ? { toAll } : {}) },
+      { replyId: id, doc, ...(toAll ? { toAll } : {}), ...attached },
       {
         onSuccess: () => {
           text.clear();
+          files.clear();
           setReplyId(crypto.randomUUID());
           showToast(replySentNote(replyTo, toAll ? replyCc : []));
         },
-        onSettled: () => onSending?.(null),
+        onSettled: () => {
+          busy.current = false;
+          onSending?.(null);
+        },
       },
     );
   };
   return {
-    pending: send.isPending,
+    pending: send.isPending || reading,
     problem,
     unconfirmed: problem?.kind === 'unconfirmed',
-    // Names who the sent reply went to, whatever the user chooses for the next one.
-    sentNote: send.isSuccess ? replySentNote(replyTo, send.variables.toAll ? replyCc : []) : null,
-    submit: () => submit(replyId),
+    submit: () => void submit(replyId),
     onSubmit: (event: FormEvent) => {
       event.preventDefault();
-      submit(replyId);
+      void submit(replyId);
     },
     // The user's own decision after an unconfirmed send: a new reply with a new ID.
     sendAgain: () => {
       const next = crypto.randomUUID();
       setReplyId(next);
-      submit(next);
+      void submit(next);
     },
   };
 }
@@ -274,6 +307,7 @@ function ReplyText({
   onSubmitKey,
   actions,
   start,
+  files,
 }: {
   text: ReturnType<typeof useReplyText>;
   phone: boolean;
@@ -281,6 +315,8 @@ function ReplyText({
   actions?: React.ReactNode;
   /** The AI start under the empty reply. */
   start?: React.ReactNode;
+  /** The files on the reply, under its text. */
+  files?: React.ReactNode;
 }) {
   const problemId = useId();
   return (
@@ -300,6 +336,7 @@ function ReplyText({
             {text.problem}
           </p>
         )}
+        {files}
         {text.showKept && <KeptLine onDiscard={text.discard} phone={phone} />}
         {start}
       </RichReplyField>
@@ -359,12 +396,15 @@ function PhoneImprove({ children }: { children: React.ReactNode }) {
   return slot ? createPortal(children, slot) : null;
 }
 
-/** The reply text, what the AI puts into it, and the AI help around it. */
+/** The reply text and files, what the AI puts into it, and the AI help around it. */
 function useReplyWithAi(threadId: string, ai: ReplyAi | undefined, phone: boolean) {
   const text = useReplyText(threadId);
+  const files = useReplyFiles();
   const draft = useAiDraft(text);
-  const help = useReplyAiParts(ai, phone, text, draft);
-  return { text, draft, help };
+  const help = useReplyAiParts(ai, phone, { ...text, files: files.names }, draft);
+  const doc = text.empty ? null : text.get();
+  const forgot = !!doc && forgotFile(docToMarkdown(doc), files.files);
+  return { text, files, draft, help, forgot };
 }
 
 /** What became of the last send, and who the reply reaches: at the sheet's edge on a phone. */
@@ -390,6 +430,22 @@ function ReplyHead({
   );
 }
 
+/** Everything one reply box holds: its text and files, the AI help, and the send. */
+function useReplyBox(props: MailReplyFormProps, toAll: boolean, phone: boolean) {
+  const parts = useReplyWithAi(props.threadId, props.ai, phone);
+  const reply = useReplySend({
+    threadId: props.threadId,
+    replyTo: props.replyTo,
+    replyCc: props.replyCc,
+    toAll,
+    text: parts.text,
+    files: parts.files,
+    writing: !!parts.draft.writing,
+    onSending: props.onSending,
+  });
+  return { ...parts, reply };
+}
+
 const FORM_CLASS =
   'relative flex animate-open flex-col overflow-hidden rounded-lg border border-border-default bg-surface transition-colors duration-70 ease-standard focus-within:border-border-focus';
 
@@ -398,32 +454,13 @@ const FORM_CLASS =
  * On a phone, Send sits in the reply screen's top bar, grey until there is text, and the note is
  * one line above the text tools (owner, 15 Nov 2026, `REPLY-SHEET-mock/`).
  */
-export function MailReplyForm({
-  threadId,
-  replyTo,
-  replyCc,
-  hint,
-  subject,
-  onCheck,
-  children,
-  onSending,
-  ai,
-  onClose,
-}: MailReplyFormProps) {
+export function MailReplyForm(props: MailReplyFormProps) {
+  const { replyTo, replyCc, hint, subject, onCheck, children, ai, onClose } = props;
   const formId = useId();
   const phone = useIsPhone();
   const [all, setAll] = useState(true);
   const toAll = all && replyCc.length > 0;
-  const { text, draft, help } = useReplyWithAi(threadId, ai, phone);
-  const reply = useReplySend({
-    threadId,
-    replyTo,
-    replyCc,
-    toAll,
-    text,
-    writing: !!draft.writing,
-    onSending,
-  });
+  const { text, files, draft, help, forgot, reply } = useReplyBox(props, toAll, phone);
   const buttons = (inTopBar: boolean) => (
     <ReplyButtons
       unconfirmed={reply.unconfirmed}
@@ -436,11 +473,18 @@ export function MailReplyForm({
     />
   );
   const note = (
-    <ReplyNoteText unconfirmed={reply.unconfirmed} draft={draft} empty={text.empty} hint={hint} />
+    <ReplyNoteText
+      unconfirmed={reply.unconfirmed}
+      draft={draft}
+      empty={text.empty}
+      hint={hint}
+      forgot={forgot}
+    />
   );
   const desktopActions = (
     <>
       {children}
+      <AttachFiles files={files} phone={false} />
       {help.improve}
       {buttons(false)}
     </>
@@ -457,7 +501,7 @@ export function MailReplyForm({
       >
         {onClose && <CloseReply onClose={onClose} />}
         <ReplyHead phone={phone} closable={!!onClose}>
-          <ReplyOutcome sentNote={reply.sentNote} problem={reply.problem} />
+          <ReplyOutcome problem={reply.problem} />
           <ReplyReceivers replyTo={replyTo} others={replyCc} toAll={toAll} onToAll={setAll} />
           {phone && <PhoneSubject subject={subject} />}
         </ReplyHead>
@@ -468,9 +512,15 @@ export function MailReplyForm({
             onSubmitKey={reply.submit}
             actions={phone ? undefined : desktopActions}
             start={help.start}
+            files={<ReplyFileList files={files} phone={phone} />}
           />
         </ReplyWriting>
-        {phone && <PhoneImprove>{help.improve}</PhoneImprove>}
+        {phone && (
+          <PhoneImprove>
+            <AttachFiles files={files} phone />
+            {help.improve}
+          </PhoneImprove>
+        )}
       </form>
       <ReplyNote phone={phone} note={note} send={phone && buttons(true)}>
         {children}

@@ -5,7 +5,7 @@ import type {
   AdminKeyProblem,
   AdminOverview,
 } from '../contracts/admin';
-import { modelName, providerName } from './aiLabels';
+import { clock, modelName, providerName } from './aiLabels';
 
 // The Admin page's words and numbers (owner, 18 Nov 2026, approved mock `ADMIN-PANEL-mock/`).
 
@@ -13,6 +13,8 @@ const FREE_AI = 'career-companion';
 /** Under this share of the key's limit the money line turns yellow and shows under Needs a look. */
 export const MONEY_LOW_SHARE = 0.2;
 export const ACCOUNTS_PER_PAGE = 25;
+/** Mails show under Needs a look once the oldest has waited this long for the AI. */
+export const WAITING_LONG_MS = 30 * 60_000;
 
 export const count = (n: number) => n.toLocaleString('en-US');
 export const usd = (n: number) =>
@@ -90,12 +92,15 @@ export interface LookItem {
   detail: string;
   /** A suspended account that asked to be resumed: the row has a Resume button. */
   resume?: { account: AdminAccount; text: string };
+  /** The free AI's pause: the row has Try now (owner, 13 Dec 2026). */
+  retryFreeAI?: boolean;
 }
 
 const listOf = (accounts: readonly AdminAccount[], part: (account: AdminAccount) => string) =>
   accounts.map(part).join(' · ');
 
-const accountsWord = (n: number) => `${n} ${n === 1 ? 'account' : 'accounts'}`;
+export const accountsWord = (n: number) => `${n} ${n === 1 ? 'account' : 'accounts'}`;
+export const mailsWord = (n: number) => `${count(n)} ${n === 1 ? 'mail' : 'mails'}`;
 
 /** When the UTC day's AI limits start again, in the viewer's own time: "5:30 AM". */
 function nextUtcDay(now: Date) {
@@ -119,13 +124,30 @@ function resumeItems(accounts: readonly AdminAccount[]): LookItem[] {
   });
 }
 
-function freeAIItems(overview: AdminOverview, money: AdminFreeAIMoney | undefined): LookItem[] {
-  const items: LookItem[] = overview.freeAIPauses.map((pause) => ({
+/** The free AI switched off here, or its pauses with Try now; a pause does not matter while off. */
+function freeAIState(overview: AdminOverview): LookItem[] {
+  if (overview.freeAI.switchedOff)
+    return [
+      {
+        key: 'free-ai-off',
+        tone: 'yellow',
+        title: 'Free AI switched off',
+        detail:
+          'You switched it off here. Its users’ mails wait, and new users cannot pick it. Turn it on under Free AI.',
+      },
+    ];
+  if (!overview.freeAI.onServer) return [];
+  return overview.freeAIPauses.map((pause) => ({
     key: `pause-${pause.model}`,
     tone: 'red',
     title: 'Free AI paused for everyone',
     detail: `${modelName(FREE_AI, pause.model)}: ${PAUSE_REASON[pause.reason]}. Tries again at ${format(new Date(pause.resumesAt), 'h:mm a')}. Mails wait and are not lost.`,
+    retryFreeAI: true,
   }));
+}
+
+function freeAIItems(overview: AdminOverview, money: AdminFreeAIMoney | undefined): LookItem[] {
+  const items = freeAIState(overview);
   if (money?.state === 'OK' && moneyLow(money))
     items.push({
       key: 'money',
@@ -134,6 +156,29 @@ function freeAIItems(overview: AdminOverview, money: AdminFreeAIMoney | undefine
       detail: `${usd(money.leftUsd ?? 0)} left of ${usd(money.limitUsd ?? 0)}. When it runs out, the free AI stops for everyone.`,
     });
   return items;
+}
+
+/** How long the account's oldest waiting mail has waited, in milliseconds; 0 when none waits. */
+const waitedMs = (account: AdminAccount, now: Date) =>
+  account.oldestWaitingAt ? now.getTime() - new Date(account.oldestWaitingAt).getTime() : 0;
+
+/** Accounts whose mails have waited for the AI over half an hour (owner, 13 Dec 2026). */
+function waitingItem(accounts: readonly AdminAccount[], now: Date): LookItem[] {
+  const waiting = accounts.filter((account) => waitedMs(account, now) > WAITING_LONG_MS);
+  if (!waiting.length) return [];
+  const total = waiting.reduce((sum, account) => sum + account.waitingMails, 0);
+  return [
+    {
+      key: 'waiting',
+      tone: 'yellow',
+      title: `${mailsWord(total)} waiting for the AI · ${accountsWord(waiting.length)}`,
+      detail: listOf(
+        waiting,
+        (account) =>
+          `${account.email} (${count(account.waitingMails)}, since ${clock(account.oldestWaitingAt ?? '')})`,
+      ),
+    },
+  ];
 }
 
 function gmailItem(accounts: readonly AdminAccount[]): LookItem[] {
@@ -204,6 +249,7 @@ export function needsALook(
   return [
     ...resumeItems(overview.accounts),
     ...freeAIItems(overview, money),
+    ...waitingItem(overview.accounts, now),
     ...gmailItem(overview.accounts),
     ...aiItems(overview.accounts, now),
   ];

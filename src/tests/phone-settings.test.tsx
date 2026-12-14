@@ -51,6 +51,8 @@ const account = (overrides: Partial<AdminAccount> = {}): AdminAccount => ({
   aiDailyLimit: 250,
   aiFailedLast24h: 0,
   mailsChecked30d: 212,
+  waitingMails: 0,
+  oldestWaitingAt: null,
   applications: 9,
   suspension: null,
   ...overrides,
@@ -68,6 +70,7 @@ const OVERVIEW: AdminOverview = {
   generatedAt: NOW.toISOString(),
   betaUserLimit: 99,
   accounts: [ME, account()],
+  freeAI: { onServer: true, switchedOff: false },
   freeAIPauses: [],
   aiCallsByDay: Array.from({ length: 14 }, (_, i) => ({
     day: iso(13 - i).slice(0, 10),
@@ -203,10 +206,7 @@ describe('the Admin page on phones', () => {
     const sam = screen.getByRole('link', { name: /^Sam Lee/ });
     expect(sam).toHaveAttribute('href', `/admin/accounts/${account().id}`);
     expect(within(sam).getByText('Daily limit reached')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /^Free AI money/ })).toHaveAttribute(
-      'href',
-      '/admin/money',
-    );
+    expect(screen.getByRole('link', { name: /^Free AI/ })).toHaveAttribute('href', '/admin/money');
     expect(await screen.findByText('$6.18 left')).toBeInTheDocument();
   });
 

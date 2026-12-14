@@ -13,9 +13,18 @@ interface Release {
 
 export const RELEASES: Release[] = [
   {
+    date: '2026-12-11',
+    title: 'Attach files to a reply',
+    text: 'Attach your CV or other files to a reply: up to 5 files, 10 MB together. On a phone the file picker also shows Google Drive. Files you sent before are offered again, one click each. NorthList does not keep your files: they go straight to Gmail with the reply.',
+    also: [
+      'Your own PDFs and pictures in a conversation open in a new tab. Files from others still download.',
+      'The AI gets only the names of your files, never the files. A draft says a file is attached only when it is.',
+    ],
+  },
+  {
     date: '2026-12-01',
     title: '40 beta places, for now',
-    text: "NorthList reads Gmail, so Google asks for an outside security review before it can open to more people. Until that review is done, the beta has 40 places. Accounts that already exist keep working. When the places are taken, the sign-in page lets you ask for an invite.",
+    text: 'NorthList reads Gmail, so Google asks for an outside security review before it can open to more people. Until that review is done, the beta has 40 places. Accounts that already exist keep working. When the places are taken, the sign-in page lets you ask for an invite.',
   },
   {
     date: '2026-11-04',
@@ -83,7 +92,20 @@ export const RELEASES: Release[] = [
   },
 ];
 
-const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const MONTHS = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
 
 /** `2026-10-31` → `oct-31`: a release's anchor. */
 export function anchor(date: string): string {

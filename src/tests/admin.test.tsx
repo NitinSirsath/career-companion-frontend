@@ -39,6 +39,8 @@ const account = (overrides: Partial<AdminAccount> = {}): AdminAccount => ({
   aiDailyLimit: 250,
   aiFailedLast24h: 0,
   mailsChecked30d: 212,
+  waitingMails: 0,
+  oldestWaitingAt: null,
   applications: 9,
   suspension: null,
   ...overrides,
@@ -56,6 +58,7 @@ const overview = (accounts: AdminAccount[] = [ME, account()]): AdminOverview => 
   generatedAt: NOW.toISOString(),
   betaUserLimit: 99,
   accounts,
+  freeAI: { onServer: true, switchedOff: false },
   freeAIPauses: [],
   aiCallsByDay: Array.from({ length: 14 }, (_, i) => ({
     day: iso(13 - i).slice(0, 10),
