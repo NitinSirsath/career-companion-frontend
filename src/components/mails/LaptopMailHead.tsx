@@ -10,7 +10,7 @@ import {
 import { useSandboxMailbox } from '../../api/appMode';
 import { useMailThread } from '../../api/mailbox';
 import type { Conversation } from '../../contracts/conversation';
-import { mailCounts, mailDate, parseSender } from '../../lib/mails';
+import { companyBesideSender, mailCounts, mailDate, parseSender } from '../../lib/mails';
 import { statusTag } from '../../lib/statusTags';
 import { getGmailConversationUrl } from '../../utils/gmail';
 import { Ring, StatusBadge } from '../ui/ring';
@@ -108,6 +108,7 @@ function MailboxPill({ threadId, subject }: { threadId: string; subject: string 
  */
 function MailPills({ conversation: c }: { conversation: Conversation }) {
   const sender = parseSender(c.sender).name;
+  const company = companyBesideSender(sender, c.company);
   const subject = c.subject || '(No subject)';
   return (
     <div className="flex flex-wrap gap-1.5 rounded-[14px] bg-surface-subtle p-[7px]">
@@ -124,7 +125,7 @@ function MailPills({ conversation: c }: { conversation: Conversation }) {
           <span className="min-w-0 truncate">{sender}</span>
         </span>
       )}
-      {c.company && <Pill icon={Building2Icon}>{c.company}</Pill>}
+      {company && <Pill icon={Building2Icon}>{company}</Pill>}
       {c.role && !c.application?.jobTitle && <Pill icon={BriefcaseBusinessIcon}>{c.role}</Pill>}
       {c.fakeOfferWarning && <FakeOfferTag />}
       {c.threadId ? (
