@@ -2,7 +2,8 @@ import { Fragment, useEffect, useRef, useState } from 'react';
 import { useGmailAddress, useMailThread } from '../../api/mailbox';
 import type { ConversationMail, DraftDoc } from '../../contracts/conversation';
 import type { MailMessage } from '../../contracts/mailbox';
-import { dayLabel, initiallyFolded, readingFor } from '../../lib/mailThread';
+import { OPEN_MAIL_EVENT } from '../../lib/jobStep';
+import { dayLabel, initiallyFolded, latestMailId, readingFor } from '../../lib/mailThread';
 import { useIsPhone } from '../layout/useIsPhone';
 import { SkeletonList } from '../ui/skeleton';
 import { Spinner } from '../ui/spinner';
@@ -49,10 +50,13 @@ function Messages({
   job?: ThreadJobContext;
 }) {
   const phone = useIsPhone();
-  // Phones: every mail starts as its first lines (owner, 18 Nov 2026, mock `PHONE-LINEAR-mock/`
-  // #2), oldest at the top like the laptop (owner, 19 Nov 2026).
+  // Phones: older mails start as their first lines (owner, 18 Nov 2026, mock `PHONE-LINEAR-mock/`
+  // #2), oldest at the top like the laptop (owner, 19 Nov 2026); the newest starts open.
   const [folded, setFolded] = useState(() =>
-    phone ? new Set(messages.map((m) => m.id)) : initiallyFolded(messages.map((m) => m.id)),
+    initiallyFolded(
+      messages.map((m) => m.id),
+      phone,
+    ),
   );
   const fold = (id: string, value: boolean) =>
     setFolded((current) => {
@@ -61,11 +65,21 @@ function Messages({
       else next.delete(id);
       return next;
     });
+  // "Show Hooli's mail" opens the mail when it is folded (`showMail`).
+  useEffect(() => {
+    const open = (event: Event) => {
+      const id = (event as CustomEvent<string>).detail;
+      setFolded((current) => new Set([...current].filter((folded) => folded !== id)));
+    };
+    window.addEventListener(OPEN_MAIL_EVENT, open);
+    return () => window.removeEventListener(OPEN_MAIL_EVENT, open);
+  }, []);
+  const latest = latestMailId(messages.map((m) => m.id));
 
   return messages.map((message, index) => {
     const day = dayLabel(message.date);
     const newDay = !phone && (index === 0 || dayLabel(messages[index - 1].date) !== day);
-    const last = !phone && index === messages.length - 1;
+    const last = index === messages.length - 1;
     const reading =
       job && job.readingShownAbove !== message.id ? readingFor(message.id, job.mails) : null;
     // A fake offer's step is the app's own advice, not something the mail asks.
@@ -82,6 +96,7 @@ function Messages({
           mailbox={mailbox}
           reading={reading}
           asks={asks}
+          latest={message.id === latest}
           folded={folded.has(message.id)}
           onFold={last ? undefined : (value) => fold(message.id, value)}
         />
