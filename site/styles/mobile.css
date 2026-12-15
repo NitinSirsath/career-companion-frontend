@@ -18,12 +18,14 @@ body[data-page='mobile'] .rv { transition: opacity 560ms var(--mb-ease), transfo
 
 /* ---------- 1. Hero: the words alone at the bottom left, the film behind (film.ts; stockypro.com's FilmHero) ---------- */
 .mb-hero { position: relative; display: flex; align-items: flex-end; min-height: min(calc(100vh - 64px), 820px); overflow: hidden; border-bottom: 1px solid var(--line); }
-/* The film, dimmed once as a whole (darker, like linear.app/mobile, owner 21 Nov 2026), faded at the top and bottom; the shade and grain on top are in film-shade.css */
+/* The film, dimmed once as a whole (darker, like linear.app/mobile, owner 21 Nov 2026), faded at the top and over the bottom 279 px under the words (66% of a full 820 px hero); the shade and grain on top are in film-shade.css */
 .mb-stage { position: absolute; inset: 0; pointer-events: none; opacity: 0.55;
-  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 18%, #000 66%, transparent 100%); mask-image: linear-gradient(to bottom, transparent 0%, #000 18%, #000 66%, transparent 100%); }
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 18%, #000 calc(100% - 279px), transparent 100%); mask-image: linear-gradient(to bottom, transparent 0%, #000 18%, #000 calc(100% - 279px), transparent 100%); }
 /* A shot: the 1440 × 820 frame, centred; hard cuts */
 .mb-scene { position: absolute; top: 0; left: calc(50% - 720px); width: 1440px; height: 100%; opacity: 0; }
 .mb-scene[data-on] { opacity: 1; }
+/* A hero shorter than 820 px (a laptop with a short window, 15 Dec 2026): the frame keeps its 820 px and sits on the hero's bottom line (-1 px), so the words stay under the phone as on a tall screen and only the frame's top is cut. Before, the title landed on the phone's sharp middle. */
+@media (min-width: 600px) { .mb-scene { top: auto; bottom: -1px; height: 820px; } }
 .mb-copy { position: absolute; inset: 0; }
 /* Scenes not on screen are not drawn at all (performance, owner 20 Nov 2026) */
 .mb-scene:not([data-on]) { visibility: hidden; content-visibility: hidden; }
