@@ -175,6 +175,17 @@ export function mailCompany(c: Pick<Conversation, 'company' | 'application'>): s
   return c.application?.companyName ?? c.company;
 }
 
+const nameKey = (name: string) => name.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+
+/**
+ * The company's pill beside the sender's: none when the sender is the company itself ("Strategy"
+ * from Strategy), so the page does not say the same name twice (owner, 15 Dec 2026).
+ */
+export function companyBesideSender(sender: string | null, company: string | null): string | null {
+  if (!company) return null;
+  return sender && nameKey(sender) === nameKey(company) ? null : company;
+}
+
 /** "4 mails · 2 from you": every message of the thread, and how many the user wrote. */
 export function mailCounts(total: number, fromYou: number): string {
   const mails = `${total} mail${total === 1 ? '' : 's'}`;
