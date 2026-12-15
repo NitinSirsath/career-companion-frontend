@@ -77,6 +77,12 @@ describe('the product site pages', () => {
       );
       expect(d.querySelector('.ftr a[href="https://x.com/northlistsite"]')?.textContent).toBe('X');
       expect(
+        d.querySelector('.ftr a[href="https://www.instagram.com/northlist.site/"]')?.textContent,
+      ).toBe('Instagram');
+      expect(
+        d.querySelector('.ftr a[href="https://www.youtube.com/@northlistsite"]')?.textContent,
+      ).toBe('YouTube');
+      expect(
         d.querySelector('.ftr a[href="https://www.linkedin.com/company/145492514/"]')?.textContent,
       ).toBe('LinkedIn');
     },
