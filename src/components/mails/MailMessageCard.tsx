@@ -239,6 +239,7 @@ function PhoneMailHeader({
   message,
   recipients,
   asks,
+  latest,
   onFold,
 }: {
   name: string;
@@ -246,6 +247,7 @@ function PhoneMailHeader({
   message: MailMessage;
   recipients: string | null;
   asks: boolean;
+  latest: boolean;
   onFold?: () => void;
 }) {
   return (
@@ -262,9 +264,9 @@ function PhoneMailHeader({
         {recipients && (
           <span className="text-xs break-words text-text-secondary">{recipients}</span>
         )}
-        {asks && (
-          <span className="pt-1">
-            <Tag color="yellow">Asks you</Tag>
+        {(latest || asks) && (
+          <span className="flex gap-1.5 pt-1">
+            <MailTags latest={latest} asks={asks} />
           </span>
         )}
       </span>
@@ -282,16 +284,28 @@ function PhoneMailHeader({
   );
 }
 
-/** Who wrote the mail, to whom and when; the "Asks you" mark and the fold button. */
+/** "Latest" on the newest mail, and "Asks you" on the mail that asks for the open step. */
+function MailTags({ latest, asks }: { latest: boolean; asks: boolean }) {
+  return (
+    <>
+      {latest && <Tag>Latest</Tag>}
+      {asks && <Tag color="yellow">Asks you</Tag>}
+    </>
+  );
+}
+
+/** Who wrote the mail, to whom and when; the "Latest" and "Asks you" marks and the fold button. */
 function MailHeader({
   message,
   mailbox,
   asks,
+  latest,
   onFold,
 }: {
   message: MailMessage;
   mailbox: string | null;
   asks: boolean;
+  latest: boolean;
   onFold?: () => void;
 }) {
   const mine = message.sentByUser;
@@ -306,6 +320,7 @@ function MailHeader({
         message={message}
         recipients={recipients}
         asks={asks}
+        latest={latest}
         onFold={onFold}
       />
     );
@@ -329,7 +344,11 @@ function MailHeader({
           {mailDateTime(message.date)}
         </time>
       </div>
-      {asks && <Tag color="yellow">Asks you</Tag>}
+      {(latest || asks) && (
+        <span className="flex shrink-0 gap-1.5">
+          <MailTags latest={latest} asks={asks} />
+        </span>
+      )}}
       {onFold && (
         <button
           type="button"
@@ -352,6 +371,8 @@ interface MailMessageCardProps {
   reading?: ConversationMail | null;
   /** This mail asked for the to-do that is open now. */
   asks?: boolean;
+  /** The newest mail of a conversation of two or more. */
+  latest?: boolean;
   folded: boolean;
   onFold?: (folded: boolean) => void;
 }
@@ -366,6 +387,7 @@ export function MailMessageCard({
   mailbox,
   reading,
   asks = false,
+  latest = false,
   folded,
   onFold,
 }: MailMessageCardProps) {
@@ -375,23 +397,27 @@ export function MailMessageCard({
   const name = mine ? 'You' : parseSender(message.from).name;
 
   return (
-    <div>
+    // The ID stays while the mail is folded, so "Show Hooli's mail" can open it (`showMail`).
+    <div id={`mail-${message.id}`} data-folded={folded} className="rounded-lg">
       <Collapse open={folded}>
         <FoldedMail message={message} onOpen={() => onFold?.(false)} />
       </Collapse>
       <Collapse open={!folded}>
         <article
-          id={`mail-${message.id}`}
           aria-label={`Mail from ${name}, ${mailDateTime(message.date)}`}
           className={cn(
             // Phones: no card, the mail runs edge to edge under a thin line (owner, 12 Nov 2026).
             phone ? 'pb-2' : 'rounded-lg border border-border-subtle bg-surface',
+            // The newest mail: a thin blue line down its left side (owner, 15 Dec 2026).
+            latest &&
+              'relative before:absolute before:top-3 before:bottom-3 before:left-1 before:w-0.5 before:rounded-full before:bg-ring-recruiter',
           )}
         >
           <MailHeader
             message={message}
             mailbox={mailbox}
             asks={asks}
+            latest={latest}
             onFold={onFold && (() => onFold(true))}
           />
           <div
