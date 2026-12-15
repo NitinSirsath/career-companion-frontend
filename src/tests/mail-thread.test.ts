@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import { mailFrameDocument } from '../lib/mailHtml';
 import {
@@ -7,6 +8,7 @@ import {
   hasHtmlQuote,
   initiallyFolded,
   keyDates,
+  latestMailId,
   mailPreview,
   mailText,
   readingFor,
@@ -18,6 +20,16 @@ describe('the conversation timeline', () => {
   it('folds all but the newest three mails of a long conversation', () => {
     expect(initiallyFolded(['a', 'b', 'c'])).toEqual(new Set());
     expect(initiallyFolded(['a', 'b', 'c', 'd', 'e'])).toEqual(new Set(['a', 'b']));
+  });
+
+  it('folds all but the newest mail on a phone', () => {
+    expect(initiallyFolded(['a'], true)).toEqual(new Set());
+    expect(initiallyFolded(['a', 'b', 'c'], true)).toEqual(new Set(['a', 'b']));
+  });
+
+  it('marks the newest mail as the latest once there are two or more', () => {
+    expect(latestMailId(['a'])).toBeNull();
+    expect(latestMailId(['a', 'b', 'c'])).toBe('c');
   });
 
   it('names the day of a mail', () => {
@@ -166,6 +178,20 @@ describe('quoted earlier mail in HTML', () => {
   });
 
   it("shows a folded mail's own words on one line, without the quote", () => {
-    expect(mailPreview({ text })).toBe('Hi, Great, you are confirmed.');
+    expect(mailPreview({ text, html: null })).toBe('Hi, Great, you are confirmed.');
+  });
+
+  it('takes the words from the HTML when a mail has no plain text', () => {
+    const html =
+      '<html><head><style>p{color:red}</style></head><body><p>Hello Nitin,</p>' +
+      '<p>We have received your <a href="https://jobs.example/home">application</a>.</p>' +
+      '<div class="gmail_quote">On Monday you wrote: hello</div></body></html>';
+    expect(mailPreview({ text: null, html })).toBe(
+      'Hello Nitin, We have received your application.',
+    );
+  });
+
+  it('gives nothing when a mail has neither text nor HTML', () => {
+    expect(mailPreview({ text: '  ', html: null })).toBe('');
   });
 });
