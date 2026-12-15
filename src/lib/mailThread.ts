@@ -29,10 +29,19 @@ export function dayLabel(iso: string | null): string {
   return format(date, isThisYear(date) ? 'EEE d MMM' : 'EEE d MMM yyyy');
 }
 
-/** The mails folded when the page opens: all but the newest few of a long conversation. */
-export function initiallyFolded(messageIds: readonly string[]): Set<string> {
-  if (messageIds.length <= OPEN_MAILS) return new Set();
-  return new Set(messageIds.slice(0, messageIds.length - OPEN_MAILS));
+/**
+ * The mails folded when the page opens: all but the newest few of a long conversation. Phones
+ * fold every mail but the newest (owner, 15 Dec 2026), so "did they write back?" needs no tap.
+ */
+export function initiallyFolded(messageIds: readonly string[], phone = false): Set<string> {
+  const open = phone ? 1 : OPEN_MAILS;
+  if (messageIds.length <= open) return new Set();
+  return new Set(messageIds.slice(0, messageIds.length - open));
+}
+
+/** The newest mail of a conversation, marked "Latest" once there are two or more. */
+export function latestMailId(messageIds: readonly string[]): string | null {
+  return messageIds.length > 1 ? messageIds[messageIds.length - 1] : null;
 }
 
 /** What the AI read from one Gmail message, when it read that message. */
@@ -186,15 +195,36 @@ export function mailText(message: Pick<MailMessage, 'text' | 'html'>): {
   return { html: null, ...plain, hasQuote: plain.quoted !== null };
 }
 
-/** A folded mail's one line: its own words, without the quoted earlier mail. */
-export function mailPreview(message: Pick<MailMessage, 'text'>): string {
-  const { own } = splitQuote(message.text?.trim() ?? '');
+/** The quoted earlier mail inside a mail's HTML, as those three mail apps mark it. */
+const HTML_QUOTE_PARTS =
+  '.gmail_quote,blockquote[type="cite"],#divRplyFwdMsg,#divRplyFwdMsg~*,#appendonsend,#appendonsend~*';
+
+/** Parts of a mail's HTML that end a line, so their words do not run together. */
+const HTML_LINE_ENDS = 'br,p,div,li,tr,td,th,h1,h2,h3,h4,h5,h6';
+
+/**
+ * The words a reader sees in an HTML-only mail, without its styles or quoted earlier mail. The
+ * parsed page is never shown, so nothing in it loads or runs.
+ */
+function htmlWords(html: string): string {
+  const page = new DOMParser().parseFromString(html, 'text/html');
+  page.querySelectorAll(`style,script,${HTML_QUOTE_PARTS}`).forEach((part) => part.remove());
+  page.body.querySelectorAll(HTML_LINE_ENDS).forEach((part) => part.append(' '));
+  return page.body.textContent ?? '';
+}
+
+/**
+ * A folded mail's one line: its own words, without the quoted earlier mail. A mail sent as HTML
+ * only (many company sites send them) gives its words from the HTML.
+ */
+export function mailPreview(message: Pick<MailMessage, 'text' | 'html'>): string {
+  const text = message.text?.trim() || (message.html ? htmlWords(message.html) : '');
+  const { own } = splitQuote(text.trim());
   return snippetText(own.replace(/\s+/g, ' ').trim());
 }
 
 /** Hides those quoted parts inside the mail frame until the user asks for them. */
-export const HIDE_HTML_QUOTE_CSS =
-  '.gmail_quote,blockquote[type="cite"],#divRplyFwdMsg,#divRplyFwdMsg~*,#appendonsend,#appendonsend~*{display:none!important}';
+export const HIDE_HTML_QUOTE_CSS = `${HTML_QUOTE_PARTS}{display:none!important}`;
 
 /**
  * The mail whose reading a phone shows under the next step: the one that asks for it, else the
