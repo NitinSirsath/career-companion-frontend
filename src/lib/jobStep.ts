@@ -2,10 +2,26 @@ import type { ConversationDetail, ConversationRequest } from '../contracts/conve
 import { askingMessageId } from './mailThread';
 import { mailDate, parseSender, repliedLine } from './mails';
 
-/** Scrolls to a mail of the conversation and flashes it, so the user sees which mail asks. */
+/** Asks the conversation on the page to open a folded mail; `detail` is its Gmail message ID. */
+export const OPEN_MAIL_EVENT = 'northlist:open-mail';
+
+/** How long a folded mail takes to slide open (the `Collapse`'s 240 ms), and a little more. */
+const MAIL_OPEN_MS = 280;
+
+/**
+ * Scrolls to a mail of the conversation and flashes it, so the user sees which mail asks. A folded
+ * mail opens first, then the page scrolls to the whole mail.
+ */
 export function showMail(gmailMessageId: string) {
   const mail = document.getElementById(`mail-${gmailMessageId}`);
   if (!mail) return;
+  if (mail.dataset.folded === 'true') {
+    window.dispatchEvent(new CustomEvent(OPEN_MAIL_EVENT, { detail: gmailMessageId }));
+    window.setTimeout(() => flash(mail), MAIL_OPEN_MS);
+  } else flash(mail);
+}
+
+function flash(mail: HTMLElement) {
   mail.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
   mail.classList.remove('animate-flash');
   void mail.offsetWidth;
