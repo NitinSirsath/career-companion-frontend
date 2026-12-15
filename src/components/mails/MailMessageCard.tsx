@@ -348,7 +348,7 @@ function MailHeader({
         <span className="flex shrink-0 gap-1.5">
           <MailTags latest={latest} asks={asks} />
         </span>
-      )}}
+      )}
       {onFold && (
         <button
           type="button"
