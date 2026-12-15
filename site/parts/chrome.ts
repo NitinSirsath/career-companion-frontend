@@ -3,9 +3,11 @@ import { icon, wordmark } from './icons.ts';
 /** Sign-in lives on the app site. Every "Sign in" and "Start free" goes there. */
 export const SIGN_IN = 'https://app.northlist.site/login';
 export const CONTACT = 'northlist.site@gmail.com';
-/** NorthList's own accounts (made 21 Nov 2026), linked from the footer. */
+/** NorthList's own accounts (made 21 Nov 2026; Instagram and YouTube added 15 Dec 2026), linked from the footer. */
 export const SOCIAL: [string, string][] = [
   ['X', 'https://x.com/northlistsite'],
+  ['Instagram', 'https://www.instagram.com/northlist.site/'],
+  ['YouTube', 'https://www.youtube.com/@northlistsite'],
   ['LinkedIn', 'https://www.linkedin.com/company/145492514/'],
 ];
 /** The legal policy keeps its Google-approved address. */
