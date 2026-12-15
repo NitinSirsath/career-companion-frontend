@@ -16,6 +16,7 @@ import { NO_REPLY_SHORT } from '../../lib/mailReply';
 import {
   CATEGORY_LABEL,
   FAKE_OFFER,
+  companyBesideSender,
   mailCompany,
   parseSender,
   requestPastDue,
@@ -114,7 +115,7 @@ export function PhoneMailPills({
   // A missed step has left the list: its row below says "Missed", so no due date here.
   const due = asked && asked.state === 'OPEN' && !asked.missed ? shortDue(asked) : null;
   const sender = c.sender ? parseSender(c.sender).name : null;
-  const company = mailCompany(c);
+  const company = companyBesideSender(sender, mailCompany(c));
   const TypeIcon = c.category ? MAIL_TYPE_ICON[c.category] : null;
   return (
     <div
