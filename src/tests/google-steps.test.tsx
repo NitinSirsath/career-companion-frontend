@@ -360,3 +360,44 @@ describe('the core list on the Admin page', () => {
     ]);
     expect(api.get).toHaveBeenCalledWith('/api/admin/core-list', expect.anything());
   });
+
+  it('copies every address, one per line, also those not shown yet', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
+    members = Array.from({ length: CORE_MEMBERS_SHOWN + 2 }, (_, n) => member(n));
+    showAdmin(<AdminCoreList />);
+    const section = within(await screen.findByRole('region', { name: /Core list/ }));
+    await section.findByText('member0@example.com');
+    expect(section.getAllByRole('listitem')).toHaveLength(CORE_MEMBERS_SHOWN + 1);
+    fireEvent.click(section.getByRole('button', { name: 'Copy emails' }));
+    await waitFor(() => expect(showToast).toHaveBeenCalledWith('Copied 12 emails'));
+    expect(writeText).toHaveBeenCalledWith(
+      (members as AdminCoreMember[]).map((m) => m.email).join('\n'),
+    );
+    fireEvent.click(section.getByRole('button', { name: 'Show all 12' }));
+    expect(section.getAllByRole('listitem')).toHaveLength(CORE_MEMBERS_SHOWN + 2);
+  });
+
+  it('says so while nobody joined, and when the list did not load', async () => {
+    const view = showAdmin(<AdminCoreList />);
+    expect(await screen.findByText(/Nobody yet\. Users join in the steps/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Copy emails' })).not.toBeInTheDocument();
+    view.unmount();
+
+    members = new Error('down');
+    showAdmin(<AdminCoreList />);
+    expect(await screen.findByText(/Could not load the core list\./)).toBeInTheDocument();
+    members = [member(0)];
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText('member0@example.com')).toBeInTheDocument();
+  });
+
+  it('shows the same list as plain rows on phones', async () => {
+    members = [member(0), member(1)];
+    showAdmin(<PhoneCoreList />);
+    const section = within(await screen.findByRole('region', { name: 'Core list · 2' }));
+    expect(section.getByText('member1@example.com')).toBeInTheDocument();
+    expect(section.getByText('Member 1')).toBeInTheDocument();
+    expect(section.getByRole('button', { name: 'Copy emails' })).toBeInTheDocument();
+  });
+});
