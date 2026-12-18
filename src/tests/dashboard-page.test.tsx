@@ -10,6 +10,7 @@ import { FREE_AI_CONSENT } from '../lib/freeAI';
 import { chooseOption } from './choose';
 import { dashboardFixture } from './dashboard-fixture';
 import { makeAISettings } from './fixtures';
+import { throughGoogleSteps } from './googleSteps';
 
 vi.mock('../api/client', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../api/client')>();
@@ -315,6 +316,7 @@ describe('the first run (owner, 15 Nov 2026)', () => {
       await screen.findByText(/Your job mails are read by NorthList's free AI, through OpenRouter/),
     ).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Connect Gmail' }));
+    await throughGoogleSteps();
     expect(window.location.href).toBe(
       `/api/gmail/connect?returnTo=%2Fdashboard&freeAI=${encodeURIComponent(FREE_AI_CONSENT)}`,
     );
@@ -335,6 +337,7 @@ describe('the first run (owner, 15 Nov 2026)', () => {
     );
     renderPage();
     fireEvent.click(await screen.findByRole('button', { name: 'Connect Gmail' }));
+    await throughGoogleSteps();
     expect(window.location.href).toBe('/api/gmail/connect');
     expect(sessionStorage.getItem('career-companion-gmail-connect')).toBe('started');
     expect(screen.queryByText(/read by NorthList's free AI/)).not.toBeInTheDocument();
