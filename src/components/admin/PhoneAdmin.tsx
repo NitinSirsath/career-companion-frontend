@@ -1,31 +1,19 @@
-import { useState, type ReactNode } from 'react';
-import { SendIcon } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { useFreeAIMoney, useResumeAccount } from '../../api/admin';
-import { useSentMessages } from '../../api/messages';
-import type { AdminAccount, AdminFreeAIMoney, AdminOverview } from '../../contracts/admin';
-import {
-  ACCOUNTS_PER_PAGE,
-  count,
-  needsALook,
-  usd,
-  whenLabel,
-  type LookItem,
-} from '../../lib/admin';
-import {
-  accountName,
-  accountNote,
-  lastActiveLabel,
-  lastSentLabel,
-  phoneNumbers,
-} from '../../lib/adminPhone';
+import type { AdminAccount, AdminOverview } from '../../contracts/admin';
+import { needsALook, whenLabel, type LookItem } from '../../lib/admin';
+import { phoneNumbers } from '../../lib/adminPhone';
+import { adminTabItems } from '../../lib/adminTabs';
 import { cn } from '../../lib/utils';
-import { BarField, PhoneBottomBar } from '../phone/BottomBar';
-import { PlainLinkRow, PlainRow, PlainSection } from '../phone/PlainList';
+import { PlainRow, PlainSection } from '../phone/PlainList';
+import { TabPanel, Tabs } from '../ui/tabs';
 import { PhoneInvites } from './AdminInvites';
-import { Pagination } from '../ui/pagination';
-import { freeAIStatus } from '../../lib/adminAI';
-import { PhoneTryAction } from './FreeAIControls';
-import { MessageSheet } from './MessageSheet';
+import { CallsChart } from './CallsChart';
+import { PhoneFreeAI, PhoneTryAction } from './FreeAIControls';
+import { PhoneMoneyRows } from './FreeAIMoney';
+import { PhoneAccounts } from './PhoneAccounts';
+import { PhoneMessages } from './PhoneMessages';
+import { useAdminView } from './useAdminView';
 
 /** Four numbers in one line (mock screen 13). */
 function Numbers({ overview }: { overview: AdminOverview }) {
@@ -67,7 +55,23 @@ function resumeLine(account: AdminAccount) {
   return sent ? `${account.email} · ${whenLabel(sent)}` : account.email;
 }
 
-function LookRow({ item }: { item: LookItem }) {
+/** The blue words at the right of a Needs a look row: Resume, Try now, or Show the accounts. */
+function lookAction(item: LookItem, onShow: () => void): ReactNode {
+  if (item.resume) return <ResumeAction account={item.resume.account} />;
+  if (item.retryFreeAI) return <PhoneTryAction />;
+  if (!item.showAccounts) return undefined;
+  return (
+    <button
+      type="button"
+      onClick={onShow}
+      className="cursor-pointer text-[14.5px] font-semibold text-link"
+    >
+      Show
+    </button>
+  );
+}
+
+function LookRow({ item, onShow }: { item: LookItem; onShow: () => void }) {
   return (
     <PlainRow
       detail={
@@ -80,21 +84,18 @@ function LookRow({ item }: { item: LookItem }) {
           )}
         </>
       }
-      end={
-        (item.resume && <ResumeAction account={item.resume.account} />) ||
-        (item.retryFreeAI && <PhoneTryAction />)
-      }
+      end={lookAction(item, onShow)}}
     >
       {item.title}
     </PlainRow>
   );
 }
 
-function NeedsALook({ items }: { items: LookItem[] }) {
+function NeedsALook({ items, onShow }: { items: LookItem[]; onShow: () => void }) {
   return (
     <PlainSection label={items.length ? `Needs a look · ${items.length}` : 'Needs a look'}>
       {items.length ? (
-        items.map((item) => <LookRow key={item.key} item={item} />)
+        items.map((item) => <LookRow key={item.key} item={item} onShow={onShow} />)
       ) : (
         <PlainRow>
           All good. No paused AI, waiting mails, failing syncs, unread mails, key problems or limits
@@ -105,108 +106,78 @@ function NeedsALook({ items }: { items: LookItem[] }) {
   );
 }
 
-function AccountRow({ account }: { account: AdminAccount }) {
-  const note = accountNote(account);
+/**
+ * The Overview tab on phones: four numbers in one line, what needs a look, then the free AI with
+ * its money and AI calls per day, which had a page of their own before the tabs.
+ */
+function Overview({
+  overview,
+  items,
+  onShow,
+}: {
+  overview: AdminOverview;
+  items: LookItem[];
+  onShow: () => void;
+}) {
   return (
-    <PlainLinkRow
-      to="/admin/accounts/$accountId"
-      params={{ accountId: account.id }}
-      detail={<span className={cn(note.red && 'text-late')}>{note.text}</span>}
-      value={lastActiveLabel(account)}
-    >
-      <span className="break-all">{accountName(account)}</span>
-    </PlainLinkRow>
-  );
-}
-
-/** Every account, newest first, 25 at a time; each opens its own page. */
-function Accounts({ accounts }: { accounts: readonly AdminAccount[] }) {
-  const [offset, setOffset] = useState(0);
-  const page = accounts.slice(offset, offset + ACCOUNTS_PER_PAGE);
-  const last = Math.min(offset + ACCOUNTS_PER_PAGE, accounts.length);
-  const test = accounts.filter((account) => account.testAccount).length;
-  return (
-    <PlainSection
-      label={`Accounts · ${count(accounts.length)}`}
-      note={test ? `${test} test ${test === 1 ? 'account' : 'accounts'} not counted` : undefined}
-    >
-      {page.map((account) => (
-        <AccountRow key={account.id} account={account} />
-      ))}
-      {accounts.length > ACCOUNTS_PER_PAGE && (
-        <Pagination
-          offset={offset}
-          limit={ACCOUNTS_PER_PAGE}
-          hasNext={last < accounts.length}
-          onPrevious={() => setOffset(Math.max(0, offset - ACCOUNTS_PER_PAGE))}
-          onNext={() => setOffset(offset + ACCOUNTS_PER_PAGE)}
-          summary={`${offset + 1}–${last} of ${count(accounts.length)}`}
-        />
-      )}
-    </PlainSection>
-  );
-}
-
-/** The free AI row's grey words: its state unless it is on, then "$3.10 left". */
-function freeAIValue(
-  overview: AdminOverview,
-  money: AdminFreeAIMoney | undefined,
-  loading: boolean,
-): ReactNode {
-  const status = freeAIStatus(overview);
-  return status.tone === 'ok' ? moneyValue(money, loading) : status.label;
-}
-
-/** "$3.10 left", or what is known when there is no limit or no answer. */
-function moneyValue(money: AdminFreeAIMoney | undefined, loading: boolean): ReactNode {
-  if (loading) return 'Checking…';
-  if (!money || money.state === 'UNAVAILABLE') return 'Not checked';
-  if (money.state === 'NO_KEY') return 'No key';
-  if (money.leftUsd !== null) return `${usd(money.leftUsd)} left`;
-  return `${usd(money.monthUsd)} this month`;
-}
-
-/** "Message to everyone" in the bottom glass bar, where a mail page has Reply. */
-function MessageBar({ onOpen }: { onOpen: () => void }) {
-  return (
-    <PhoneBottomBar label="Admin actions">
-      <BarField icon={<SendIcon aria-hidden="true" />} onClick={onOpen}>
-        Message to everyone
-      </BarField>
-    </PhoneBottomBar>
+    <>
+      <Numbers overview={overview} />
+      <NeedsALook items={items} onShow={onShow} />
+      <PhoneFreeAI overview={overview} />
+      <PlainSection label="Free AI on OpenRouter">
+        <PhoneMoneyRows />
+      </PlainSection>
+      <PlainSection
+        label="AI calls per day"
+        note="All accounts, last 14 days. Today's bar is lighter: the day is not over. Days are UTC days, like the AI daily limits."
+      >
+        {/* Inside the page's side margins: the list is edge to edge, the chart's numbers are not. */}
+        <div className="px-[18px] pt-2">
+          <CallsChart days={overview.aiCallsByDay} />
+        </div>
+      </PlainSection>
+    </>
   );
 }
 
 /**
- * The Admin page on phones (owner, 18 Nov 2026, mock `PHONE-LINEAR-mock/` screen 13): four numbers
- * in one line, then Needs a look, Accounts, Free AI and Messages as plain rows. "Message to
- * everyone" sits in the bottom glass bar and opens the message sheet.
+ * The Admin page on phones (owner, 18 Dec 2026, mock `MOCKS/admin-1218/`): the same four tabs as
+ * on laptops, as a switch under the title. Overview opens first and carries the number of things
+ * that need a look; an account opens its own page from Accounts.
  */
 export function PhoneAdmin({ overview }: { overview: AdminOverview }) {
+  const view = useAdminView();
   const money = useFreeAIMoney();
-  const sent = useSentMessages();
-  const [writing, setWriting] = useState(false);
   const items = needsALook(overview, money.data);
+  const tabs = adminTabItems({ look: items.length, accounts: overview.accounts.length }, true);
   return (
-    <>
-      <Numbers overview={overview} />
-      <NeedsALook items={items} />
-      <Accounts accounts={overview.accounts} />
-      <PhoneInvites />
-      <PlainSection>
-        <PlainLinkRow to="/admin/money" value={freeAIValue(overview, money.data, money.isLoading)}>
-          Free AI
-        </PlainLinkRow>
-        <PlainRow
-          onClick={() => setWriting(true)}
-          value={lastSentLabel(sent.data?.messages[0]?.sentAt)}
-          chevron
-        >
-          Messages
-        </PlainRow>
-      </PlainSection>
-      <MessageBar onOpen={() => setWriting(true)} />
-      <MessageSheet open={writing} onOpenChange={setWriting} accounts={overview.accounts} />
-    </>
+    <Tabs
+      label="Admin sections"
+      look="underline"
+      items={tabs}
+      value={view.tab}
+      onValueChange={(tab) => view.go({ tab })}
+    >
+      <TabPanel value="overview" className="pt-4">
+        <Overview
+          overview={overview}
+          items={items}
+          onShow={() => view.go({ tab: 'accounts', filter: 'look' })}
+        />
+      </TabPanel>
+      <TabPanel value="accounts" className="pt-4">
+        <PhoneAccounts
+          accounts={overview.accounts}
+          filter={view.filter}
+          onFilter={(filter) => view.go({ tab: 'accounts', filter })}
+        />
+      </TabPanel>
+      <TabPanel value="lists" className="pt-5">
+        <PhoneInvites />
+      </TabPanel>
+      <TabPanel value="messages" className="pt-5">
+        <PhoneMessages accounts={overview.accounts} />
+      </TabPanel>
+    </Tabs>
   );
 }
