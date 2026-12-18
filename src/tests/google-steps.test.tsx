@@ -273,3 +273,90 @@ describe.each(PLACES)('the steps before Google at $name', ({ name, button, goes,
     },
   );
 });
+
+describe('the steps before Google', () => {
+  it('go back a step, and closing them leaves nothing behind', async () => {
+    renderPart(<GmailStrip />, queries());
+    fireEvent.click((await openSteps()).getByRole('button', { name: 'Next' }));
+    fireEvent.click(within(await tapsDialog()).getByRole('button', { name: 'Back' }));
+    const why = within(await whyDialog());
+    fireEvent.click(why.getByRole('button', { name: 'Close dialog' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(wentTo()).toBeFalsy();
+    // Opened again, they start at the first step.
+    expect((await openSteps()).getByText('Step 1 of 2')).toBeInTheDocument();
+  });
+});
+
+describe('Join the core list', () => {
+  it('says where the owner would write, with or without the address, before and after', () => {
+    expect(coreListReach(EMAIL, false)).toBe('I would write to you at u@example.com myself.');
+    expect(coreListReach(EMAIL, true)).toBe('I will write to you at u@example.com myself.');
+    expect(coreListReach(undefined, false)).toBe('I would write to you myself.');
+  });
+
+  it('joins with one button, says so, and can be left again', async () => {
+    renderPart(<GmailStrip />, queries());
+    const card = within((await openSteps()).getByRole('region', { name: CORE_LIST.title }));
+    expect(card.getByText(/Core members come first/)).toHaveTextContent(
+      'I would write to you at u@example.com myself.',
+    );
+    const join = card.getByRole('button', { name: 'Join the core list' });
+    await waitFor(() => expect(join).toBeEnabled());
+    fireEvent.click(join);
+    expect(await card.findByText('You are on the core list.')).toBeInTheDocument();
+    expect(api.post).toHaveBeenCalledWith('/api/core-list', { member: true });
+    expect(card.getByText(/Core members come first/)).toHaveTextContent(
+      'I will write to you at u@example.com myself.',
+    );
+
+    fireEvent.click(card.getByRole('button', { name: 'Leave' }));
+    expect(await card.findByRole('button', { name: 'Join the core list' })).toBeInTheDocument();
+    expect(api.post).toHaveBeenLastCalledWith('/api/core-list', { member: false });
+  });
+
+  it('shows a member as joined from the start', async () => {
+    membership = { member: true, since: JOINED };
+    renderPart(<GmailStrip />, queries());
+    const card = within((await openSteps()).getByRole('region', { name: CORE_LIST.title }));
+    expect(await card.findByText('You are on the core list.')).toBeInTheDocument();
+    expect(card.queryByRole('button', { name: 'Join the core list' })).not.toBeInTheDocument();
+  });
+
+  it('says so when joining did not work, and stays ready to try again', async () => {
+    vi.mocked(api.post).mockRejectedValue(new Error('down'));
+    renderPart(<GmailStrip />, queries());
+    const card = within((await openSteps()).getByRole('region', { name: CORE_LIST.title }));
+    const join = card.getByRole('button', { name: 'Join the core list' });
+    await waitFor(() => expect(join).toBeEnabled());
+    fireEvent.click(join);
+    expect(await card.findByRole('alert')).toHaveTextContent('That did not work. Try again.');
+    expect(card.getByRole('button', { name: 'Join the core list' })).toBeEnabled();
+  });
+});
+
+const member = (n: number, overrides: Partial<AdminCoreMember> = {}): AdminCoreMember => ({
+  email: `member${n}@example.com`,
+  name: `Member ${n}`,
+  joinedAt: new Date(Date.UTC(2026, 11, 18, 12) - n * 86_400_000).toISOString(),
+  ...overrides,
+});
+
+function showAdmin(node: React.ReactNode) {
+  return render(<QueryClientProvider client={queries()}>{node}</QueryClientProvider>);
+}
+
+describe('the core list on the Admin page', () => {
+  it('lists who joined, newest first as the server sends them, with name and day', async () => {
+    members = [member(0), member(1, { name: null })];
+    showAdmin(<AdminCoreList />);
+    const section = within(await screen.findByRole('region', { name: /Core list/ }));
+    expect(await section.findByText('member0@example.com')).toBeInTheDocument();
+    expect(section.getByRole('heading', { name: /Core list/ })).toHaveTextContent('Core list· 2');
+    const rows = section.getAllByRole('listitem');
+    expect(rows.map((row) => row.textContent)).toEqual([
+      'member0@example.comMember 0Dec 18',
+      'member1@example.comDec 17',
+    ]);
+    expect(api.get).toHaveBeenCalledWith('/api/admin/core-list', expect.anything());
+  });
