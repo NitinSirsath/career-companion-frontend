@@ -94,6 +94,8 @@ export interface LookItem {
   resume?: { account: AdminAccount; text: string };
   /** The free AI's pause: the row has Try now (owner, 13 Dec 2026). */
   retryFreeAI?: boolean;
+  /** About some accounts: the row has Show accounts, which opens them in the Accounts tab. */
+  showAccounts?: boolean;
 }
 
 const listOf = (accounts: readonly AdminAccount[], part: (account: AdminAccount) => string) =>
@@ -177,6 +179,7 @@ function waitingItem(accounts: readonly AdminAccount[], now: Date): LookItem[] {
         (account) =>
           `${account.email} (${count(account.waitingMails)}, since ${clock(account.oldestWaitingAt ?? '')})`,
       ),
+      showAccounts: true,
     },
   ];
 }
@@ -196,6 +199,7 @@ function gmailItem(accounts: readonly AdminAccount[]): LookItem[] {
         (account) =>
           `${account.email} (${account.gmail.state === 'SYNC_FAILING' ? 'sync failed' : 'access removed in Google'})`,
       ),
+      showAccounts: true,
     },
   ];
 }
@@ -210,6 +214,7 @@ function aiItems(accounts: readonly AdminAccount[], now: Date): LookItem[] {
       tone: 'yellow',
       title: `AI could not read ${count(unreadTotal)} ${unreadTotal === 1 ? 'mail' : 'mails'}`,
       detail: `Last 24 hours · ${listOf(unread, (account) => `${account.email} (${account.aiFailedLast24h})`)}`,
+      showAccounts: true,
     });
   const keys = accounts.filter((account) => account.ai.keyProblem);
   if (keys.length)
@@ -222,6 +227,7 @@ function aiItems(accounts: readonly AdminAccount[], now: Date): LookItem[] {
         (account) =>
           `${account.email}: ${aiLabel(account)} ${KEY_PROBLEM[account.ai.keyProblem!].toLowerCase()}`,
       ),
+      showAccounts: true,
     });
   const limited = accounts.filter(
     (account) => account.limitsReached.ai || account.limitsReached.replies,
@@ -236,6 +242,7 @@ function aiItems(accounts: readonly AdminAccount[], now: Date): LookItem[] {
           ? `${account.email}: ${count(account.aiDailyLimit)} AI calls today. Starts again at ${nextUtcDay(now)}.`
           : `${account.email}: reply limit for the last 24 hours`,
       ),
+      showAccounts: true,
     });
   return items;
 }
