@@ -22,6 +22,7 @@ vi.mock('../api/client', async (importOriginal) => ({
 import { routeTree } from '../routeTree.gen';
 import { FREE_AI_CONSENT } from '../lib/freeAI';
 import { makeAISettings } from './fixtures';
+import { throughGoogleSteps } from './googleSteps';
 
 const MOCK_USER = { id: 'test-user', email: 'test@test.local', name: 'Test User' };
 const SUMMARY = {
@@ -241,6 +242,7 @@ describe('Gmail Route', () => {
 
     const button = await screen.findByRole('button', { name: 'Connect Gmail' });
     fireEvent.click(button);
+    await throughGoogleSteps();
 
     expect(window.location.href).toBe('/api/gmail/connect');
   });
@@ -490,6 +492,7 @@ describe('Gmail Route', () => {
         await screen.findByText(/Your job mails are read by NorthList's free AI/),
       ).toBeInTheDocument();
       fireEvent.click(screen.getByRole('button', { name: 'Connect Gmail' }));
+      await throughGoogleSteps();
       expect(window.location.href).toBe(
         `/api/gmail/connect?returnTo=%2Fdashboard&freeAI=${encodeURIComponent(FREE_AI_CONSENT)}`,
       );
@@ -526,6 +529,7 @@ describe('Gmail Route', () => {
       );
       renderWithProviders();
       fireEvent.click(await screen.findByRole('button', { name: 'Connect Gmail' }));
+      await throughGoogleSteps();
       expect(window.location.href).toBe('/api/gmail/connect');
       expect(screen.queryByText(/read by NorthList's free AI/)).not.toBeInTheDocument();
     });
