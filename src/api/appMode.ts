@@ -40,13 +40,20 @@ export const currentUserKey = ['auth', 'currentUser'] as const;
  * Plain fetch, so a signed-out page is not sent to the login page.
  */
 export function useTestAccount(): boolean | undefined {
-  const { data, isPending } = useQuery({
+  const { data, isPending } = useCurrentUser();
+  return isPending ? undefined : data?.testAccount === true;
+}
+
+/** The address the user signed in with; undefined until the backend has answered. */
+export const useSignedInEmail = (): string | undefined => useCurrentUser().data?.email;
+
+function useCurrentUser() {
+  return useQuery({
     queryKey: currentUserKey,
     queryFn: getCurrentUser,
     staleTime: Infinity,
     retry: false,
   });
-  return isPending ? undefined : data?.testAccount === true;
 }
 
 /** True when the user's mailbox is the mail sandbox: in dev mode, or for a test account. */
