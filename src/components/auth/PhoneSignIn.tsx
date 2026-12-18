@@ -1,7 +1,8 @@
 import { useState, type ReactNode } from 'react';
 import { MailIcon } from 'lucide-react';
 import { useDevMode } from '../../api/appMode';
-import { openApp } from '../../lib/signIn';
+import { ACCOUNT_DELETED, openApp } from '../../lib/signIn';
+import { InlineNotification } from '../ui/notification';
 import { Sheet } from '../ui/sheet';
 import { CreateTestUserForm } from './CreateTestUserForm';
 import { GoogleSignIn, GoogleSignInProblem } from './GoogleSignIn';
@@ -35,7 +36,15 @@ function SheetButton({
  * in a sheet, so the screen stays calm and never scrolls. Dev mode has no Google: email sign-in
  * and a new test user, each in its own sheet.
  */
-export function PhoneSignIn({ error, next }: { error?: string; next: string | null }) {
+export function PhoneSignIn({
+  error,
+  next,
+  deleted,
+}: {
+  error?: string;
+  next: string | null;
+  deleted?: boolean;
+}) {
   const devMode = useDevMode();
   const [sheet, setSheet] = useState<'email' | 'test-user' | null>(null);
   const sheetProps = (name: 'email' | 'test-user') => ({
@@ -47,6 +56,11 @@ export function PhoneSignIn({ error, next }: { error?: string; next: string | nu
       <h1 id="sign-in-title" className="sr-only">
         Sign in to NorthList
       </h1>
+      {deleted && (
+        <InlineNotification kind="success" className="mb-1">
+          {ACCOUNT_DELETED}
+        </InlineNotification>
+      )}
       {error && (
         <div className="mb-1">
           <GoogleSignInProblem error={error} phone />
