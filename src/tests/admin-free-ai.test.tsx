@@ -249,7 +249,7 @@ describe('on laptops', () => {
     fireEvent.click(within(panel).getByRole('button', { name: 'Read waiting mails now' }));
     await waitFor(() =>
       expect(api.post).toHaveBeenCalledWith(`/api/admin/accounts/${PRIYA_ID}/read-waiting`),
-     );
+    );
     expect(await within(panel).findByText('Sent 3 mails to the AI.')).toBeInTheDocument();
   });
 });
