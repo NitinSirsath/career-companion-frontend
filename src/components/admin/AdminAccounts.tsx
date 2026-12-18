@@ -96,7 +96,7 @@ export function ResumeButton({ account }: { account: AdminAccount }) {
   return (
     <Button
       size="sm"
-      variant="secondary"}
+      variant="secondary"
       loading={resume.isPending}
       title={resume.error ? problem(resume.error) : undefined}
       onClick={() => resume.mutate({ id: account.id })}
@@ -140,7 +140,7 @@ function AccountCell({
       {flags.length > 0 && <span className="text-xs text-text-tertiary">{flags.join(' · ')}</span>}
       {account.suspension && (
         <span className="text-xs text-danger-text">
-          Suspended{account.suspension.request ? ' · asks to resume' : ''}}
+          Suspended{account.suspension.request ? ' · asks to resume' : ''}
         </span>
       )}
     </div>
