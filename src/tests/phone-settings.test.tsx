@@ -210,7 +210,7 @@ describe('the Admin page on phones', () => {
     const sam = await screen.findByRole('link', { name: /^Sam Lee/ });
     expect(sam).toHaveAttribute('href', `/admin/accounts/${account().id}`);
     expect(within(sam).getByText('Daily limit reached')).toBeInTheDocument();
-    });
+  });
 
   it('writes a message to everyone from the Messages tab, with the alert off at first', async () => {
     show(ADMIN, '/admin?tab=messages');
@@ -243,7 +243,7 @@ describe('an account page on phones', () => {
     expect(within(facts).getByText('Daily limit')).toBeInTheDocument();
     expect(within(facts).getByText('212 mails · 30 days')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name:  /^Suspend…/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Suspend…/ }));
     const sheet = await screen.findByRole('dialog', { name: 'Suspend Sam Lee' });
     const suspend = within(sheet).getByRole('button', { name: 'Suspend' });
     expect(suspend).toBeDisabled();
