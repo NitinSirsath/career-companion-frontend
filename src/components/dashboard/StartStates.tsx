@@ -5,6 +5,7 @@ import { startGmailConnect } from '../../lib/afterGmailConnect';
 import { gmailConnectionCopy } from '../../lib/gmailConnection';
 import { firstReadingLine } from '../../lib/aiReading';
 import { FreeAIConsentLine } from '../ai/FreeAIConsentLine';
+import { useGoogleSteps } from '../gmail/useGoogleSteps';
 import { Button } from '../ui/button';
 import { Skeleton } from '../ui/skeleton';
 
@@ -30,6 +31,7 @@ const STEPS = [
 export function NoGmailYet({ status }: { status: string | null | undefined }) {
   const sandbox = useSandboxMailbox();
   const withFreeAI = useFreeAIWithGmail();
+  const google = useGoogleSteps();
   return (
     <div className="flex flex-col gap-6">
       <section className="flex flex-col items-center gap-2 panel px-6 py-12 text-center">
@@ -38,9 +40,14 @@ export function NoGmailYet({ status }: { status: string | null | undefined }) {
           Connect Gmail and NorthList reads your job mails: applications, replies, interviews and
           offers. This page then shows how your search is going.
         </p>
-        <Button size="lg" className="mt-3" onClick={() => startGmailConnect(withFreeAI)}>
+        <Button
+          size="lg"
+          className="mt-3"
+          onClick={() => google.leave(() => startGmailConnect(withFreeAI))}
+        >
           {gmailConnectionCopy(sandbox, status).connect}
         </Button>
+        {google.steps}
         {withFreeAI && <FreeAIConsentLine className="mt-1 max-w-115 md:max-w-none" />}
       </section>
       <ol className="grid gap-2 md:grid-cols-3">
