@@ -1,5 +1,5 @@
 import type { AdminAccount, AdminOverview } from '../contracts/admin';
-import { accountsWord, count, mailsWord } from './admin';
+import { accountsWord, mailsWord } from './admin';
 import { clock } from './aiLabels';
 import { isFreeAI } from './freeAI';
 
@@ -82,7 +82,3 @@ export function readWaitingResult(offered: number): string {
   if (offered > 0) return `Sent ${mailsWord(offered)} to the AI.`;
   return 'None could go now: the AI is paused or at its daily limit. They go by themselves later.';
 }
-
-/** The same in a word or two, for the button in the accounts table. */
-export const readWaitingShort = (offered: number) =>
-  offered > 0 ? `Sent ${count(offered)}` : 'None could go';
