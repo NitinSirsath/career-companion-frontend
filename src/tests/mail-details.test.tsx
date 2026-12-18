@@ -40,6 +40,7 @@ vi.mock('../components/ui/toast', async (importOriginal) => ({
 import { routeTree } from '../routeTree.gen';
 import { showToast } from '../components/ui/toast';
 import { chooseOption } from './choose';
+import { throughGoogleSteps } from './googleSteps';
 import { replyBox, replyDoc, replyWords, writeReply } from './reply-editor';
 
 /** The reply was confirmed once, by the toast, and the box does not say it again. */
@@ -983,6 +984,7 @@ describe('replying from the mail details page', () => {
     expect(notice.getByRole('link', { name: /^Reply to email .* in Gmail$/ })).toBeInTheDocument();
 
     fireEvent.click(notice.getByRole('button', { name: 'Allow sending' }));
+    await throughGoogleSteps();
     expect(assign).toHaveBeenCalledWith('/api/gmail/connect?returnTo=%2Fmails%2Fthread-1');
     expect(sent()).toHaveLength(0);
   });

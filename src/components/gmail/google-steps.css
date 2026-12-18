@@ -1,0 +1,262 @@
+/*
+ * The two pictures in the "Google will show a warning" steps (owner, 18 Dec 2026): how far
+ * Google's review is, and Google's own screen with the two taps. Coded, never images, so they
+ * stay sharp and follow the theme. One thing moves at a time; nothing bounces.
+ */
+.gs-stage {
+  position: relative;
+  height: 196px;
+  overflow: hidden;
+  border-radius: 14px;
+  background: var(--surface-subtle);
+  box-shadow: inset 0 0 0 1px var(--border-subtle);
+}
+/* Google's screen grows when "Advanced" opens: its stage has the room from the start. */
+.gs-stage[data-tall] {
+  height: 238px;
+}
+.gs-card {
+  position: absolute;
+  top: 16px;
+  left: 50%;
+  width: min(336px, calc(100% - 32px));
+  overflow: hidden;
+  border-radius: 13px;
+  background: var(--surface);
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 0.06),
+    0 10px 28px rgb(0 0 0 / 0.1),
+    inset 0 0 0 1px var(--border-subtle);
+  translate: -50% 0;
+}
+
+/* ---------- 1. Google's review of NorthList ---------- */
+.gs-review-title {
+  padding: 13px 16px 10px;
+  border-bottom: 1px solid var(--border-subtle);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+.gs-review-row {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-height: 42px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--border-subtle);
+  font-size: 13px;
+}
+.gs-review-row:last-child {
+  border-bottom: 0;
+}
+.gs-review-row > b {
+  flex: 1;
+  min-width: 0;
+  font-weight: 500;
+}
+.gs-review-row > small {
+  flex-shrink: 0;
+  font-size: 11.5px;
+  color: var(--text-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+.gs-review-row[data-kind='now'] > small {
+  color: var(--text-primary);
+}
+.gs-review-row[data-kind='later'] > b {
+  color: var(--text-tertiary);
+}
+
+/* ---------- 2. Google's screen: Advanced, then "Go to NorthList (unsafe)" ---------- */
+.gs-bar {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  height: 30px;
+  padding: 0 11px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.gs-bar > i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--border-default);
+}
+.gs-url {
+  display: flex;
+  flex: 1;
+  gap: 5px;
+  align-items: center;
+  height: 19px;
+  margin-left: 8px;
+  padding: 0 8px;
+  border-radius: 6px;
+  background: var(--surface-subtle);
+  font-size: 10.5px;
+  color: var(--text-tertiary);
+}
+.gs-screen {
+  padding: 14px 16px 16px;
+}
+.gs-screen-title {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.gs-screen-title > svg {
+  flex-shrink: 0;
+  color: var(--warning-icon);
+}
+.gs-lines {
+  display: grid;
+  gap: 6px;
+  margin-top: 11px;
+}
+.gs-lines > i {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--border-default);
+  opacity: 0.7;
+}
+.gs-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 14px;
+}
+.gs-safety {
+  padding: 6px 11px;
+  border-radius: 5px;
+  background: var(--border-default);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+}
+/* A thing to tap: its words, its number, and the ring that shows where the finger goes. */
+.gs-tap {
+  position: relative;
+  display: inline-flex;
+  gap: 7px;
+  align-items: center;
+  margin: -5px -8px;
+  padding: 5px 8px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  transition:
+    color 0.25s ease-out,
+    background-color 0.25s ease-out,
+    scale 0.14s ease-out;
+}
+.gs-tap > span {
+  text-decoration: underline;
+  text-decoration-color: var(--border-strong);
+  text-underline-offset: 3px;
+}
+.gs-tap > em {
+  display: grid;
+  width: 16px;
+  height: 16px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--border-default);
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 600;
+  color: var(--text-secondary);
+  transition:
+    background-color 0.25s ease-out,
+    color 0.25s ease-out;
+}
+.gs-tap[data-now] {
+  color: var(--text-primary);
+  box-shadow: 0 0 0 1.5px var(--text-primary);
+}
+.gs-tap[data-now] > em {
+  background: var(--text-primary);
+  color: var(--surface);
+}
+/* The press: a slight sink and a fill, as buttons in the app answer a tap. */
+.gs-tap[data-press] {
+  background: var(--border-default);
+  scale: 0.97;
+}
+.gs-tap[data-done] {
+  color: var(--text-tertiary);
+}
+/* What "Advanced" opens grows in from no height. */
+.gs-more {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 0.5s cubic-bezier(0.2, 0.8, 0.2, 1),
+    opacity 0.4s ease-out;
+}
+/* Room at the sides, so the ring around the link is not cut off while it grows in. */
+.gs-more > div {
+  min-height: 0;
+  margin: 0 -16px;
+  padding: 0 16px;
+  overflow: hidden;
+}
+.gs-more-in {
+  padding: 18px 0 10px;
+}
+.gs-card[data-open] .gs-more {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .gs-rise > * {
+    animation: gs-rise 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+  .gs-rise > :nth-child(2) {
+    animation-delay: 90ms;
+  }
+  .gs-rise > :nth-child(3) {
+    animation-delay: 180ms;
+  }
+  .gs-rise > :nth-child(4) {
+    animation-delay: 270ms;
+  }
+  .gs-tap[data-now]::after {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    box-shadow: 0 0 0 1.5px var(--text-primary);
+    animation: gs-ring 1.5s ease-out infinite;
+    content: '';
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gs-more,
+  .gs-tap {
+    transition: none;
+  }
+}
+@keyframes gs-rise {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
+}
+/* The ring grows by the same few pixels on every side, so its corners keep their shape. */
+@keyframes gs-ring {
+  from {
+    inset: 0;
+    border-radius: 8px;
+    opacity: 0.55;
+  }
+  to {
+    inset: -7px;
+    border-radius: 15px;
+    opacity: 0;
+  }
+}
