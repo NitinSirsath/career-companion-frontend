@@ -134,8 +134,14 @@ describe('the Admin page', () => {
     expect(await screen.findByText('$6.18')).toBeInTheDocument();
     expect(screen.getByText('$0.42')).toBeInTheDocument();
     expect(screen.getByText(/All good\./)).toBeInTheDocument();
-    // The admin's own row has no Suspend button.
-    expect(screen.getAllByRole('button', { name: 'Suspend' })).toHaveLength(1);
+    // Suspend is in an account's panel; the admin's own account has none.
+    fireEvent.click(screen.getByRole('tab', { name: /^Accounts/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Owner' }));
+    const own = await screen.findByRole('dialog', { name: 'Owner' });
+    expect(within(own).queryByRole('button', { name: 'Suspend…' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Priya Shah' }));
+    const other = await screen.findByRole('dialog', { name: 'Priya Shah' });
+    expect(within(other).getByRole('button', { name: 'Suspend…' })).toBeInTheDocument();
   });
 
   it('says so when OpenRouter cannot be asked, and the rest of the page still loads', async () => {
@@ -155,9 +161,10 @@ describe('the Admin page', () => {
         suspension: { suspendedAt: NOW.toISOString(), reason: 'Too many replies.', request: null },
       },
     });
-    show(ADMIN);
-    fireEvent.click(await screen.findByRole('button', { name: 'Suspend' }));
-    const dialog = await screen.findByRole('dialog');
+    show(ADMIN, `/admin?tab=accounts&account=${target.id}`);
+    const panel = await screen.findByRole('dialog', { name: 'Priya Shah' });
+    fireEvent.click(within(panel).getByRole('button', { name: 'Suspend…' }));
+    const dialog = await screen.findByRole('dialog', { name: /^Suspend / });
     const confirm = within(dialog).getByRole('button', { name: 'Suspend' });
     expect(confirm).toBeDisabled();
     fireEvent.change(within(dialog).getByLabelText(/Why are they suspended/), {
@@ -171,7 +178,7 @@ describe('the Admin page', () => {
       }),
     );
     expect(await screen.findByRole('button', { name: 'Resume' })).toBeInTheDocument();
-    expect(screen.getByText('Suspended')).toBeInTheDocument();
+    expect(screen.getAllByText('Suspended').length).toBeGreaterThan(0);
   });
 });
 
