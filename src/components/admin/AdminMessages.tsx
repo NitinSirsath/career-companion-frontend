@@ -14,7 +14,7 @@ import { Switch } from '../ui/switch';
 import { Tag } from '../ui/tag';
 import { Textarea } from '../ui/textarea';
 
-function SentRow({ message }: { AdminSentMessage }) {
+function SentRow({ message }: { message: AdminSentMessage }) {
   const remove = useRemoveMessage();
   const removed = message.removedAt !== null;
   return (
