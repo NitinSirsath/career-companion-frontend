@@ -96,7 +96,7 @@ export function AdminInvites() {
   const { list } = state;
   return (
     <section aria-labelledby="admin-invites-title">
-      <div className="mt-5 mb-1.5 flex items-baseline justify-between gap-3">
+      <div className="mb-1.5 flex items-baseline justify-between gap-3">
         <h2
           id="admin-invites-title"
           className="flex items-baseline gap-2 text-xs font-semibold text-text-secondary"
@@ -119,14 +119,26 @@ export function AdminInvites() {
   );
 }
 
-/** Release invites on the phone Admin tab: the same list as plain rows. */
+/** Release invites on the phone Lists tab: the same list as plain rows, Copy emails on top. */
 export function PhoneInvites() {
   const { invites, list, shown, more, showAll } = useShown();
-  if (invites.isLoading || invites.isError) return null;
+  if (invites.isLoading) return null;
+  // The tab holds this list alone: a problem must not leave it empty.
+  if (invites.isError)
+    return (
+      <PlainSection label="Release invites">
+        <PlainRow onClick={() => void invites.refetch()}>
+          Could not load the invites. Tap to try again.
+        </PlainRow>
+      </PlainSection>
+    );
   return (
     <PlainSection
       label={list.length ? `Release invites · ${list.length}` : 'Release invites'}
       note={list.length ? undefined : 'No requests yet.'}
+      action={
+        list.length ? { label: 'Copy emails', onClick: () => void copyEmails(list) } : undefined
+      }
     >
       {shown.map((invite) => (
         <PlainRow
@@ -140,11 +152,6 @@ export function PhoneInvites() {
       {more && (
         <PlainRow onClick={showAll} center>
           Show all {list.length}
-        </PlainRow>
-      )}
-      {list.length > 0 && (
-        <PlainRow onClick={() => void copyEmails(list)} center>
-          Copy emails
         </PlainRow>
       )}
     </PlainSection>

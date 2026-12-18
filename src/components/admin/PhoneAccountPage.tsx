@@ -1,7 +1,5 @@
 import { useState } from 'react';
-import { Menu } from '@base-ui/react/menu';
 import { Navigate, useParams } from '@tanstack/react-router';
-import { EllipsisIcon } from 'lucide-react';
 import {
   problem,
   useAdminOverview,
@@ -14,16 +12,14 @@ import { whenLabel } from '../../lib/admin';
 import { readWaitingResult } from '../../lib/adminAI';
 import { accountCrumb, accountFacts, accountName } from '../../lib/adminPhone';
 import { cn } from '../../lib/utils';
-import { TopBarActions } from '../layout/Breadcrumb';
 import { usePhoneNav } from '../phone/phoneNav';
-import { CapsuleButton, GlassCapsule } from '../phone/GlassButton';
 import { PlainRow, PlainSection } from '../phone/PlainList';
 import { PhoneTitle } from '../phone/PhoneTitle';
 import { InlineNotification } from '../ui/notification';
 import { SectionError } from '../ui/section-error';
-import { POPUP_CLASS, ITEM_CLASS } from '../ui/select';
 import { Sheet } from '../ui/sheet';
 import { SkeletonList } from '../ui/skeleton';
+import { MessageSheet } from './MessageSheet';
 
 /**
  * Suspend, on phones (mock `PHONE-LINEAR-mock/` screen 15): a floating sheet; the reason is
@@ -78,39 +74,36 @@ function SuspendSheet({
   );
 }
 
-/** The ··· in the top bar: Suspend… or Resume; nothing for your own account. */
-function MoreMenu({ account, onSuspend }: { account: AdminAccount; onSuspend: () => void }) {
-  const resume = useResumeAccount();
+/**
+ * What else the owner can do with the account, as rows (owner, 18 Dec 2026, mock
+ * `MOCKS/admin-1218/`): write to it, and Suspend last, in red. Nothing for your own account; a
+ * suspended account has Resume in its own section above.
+ */
+function MoreRows({
+  account,
+  onMessage,
+  onSuspend,
+}: {
+  account: AdminAccount;
+  onMessage: () => void;
+  onSuspend: () => void;
+}) {
   if (account.self) return null;
   return (
-    <TopBarActions>
-      <GlassCapsule label="Account tools">
-        <Menu.Root>
-          <Menu.Trigger render={<CapsuleButton label={`More for ${account.email}`} />}>
-            <EllipsisIcon size={22} aria-hidden="true" />
-          </Menu.Trigger>
-          <Menu.Portal>
-            <Menu.Positioner align="end" sideOffset={8} className="z-50 outline-none">
-              <Menu.Popup className={cn(POPUP_CLASS, 'phone-type min-w-52')}>
-                {account.suspension ? (
-                  <Menu.Item
-                    className={ITEM_CLASS}
-                    disabled={resume.isPending}
-                    onClick={() => resume.mutate({ id: account.id })}
-                  >
-                    Resume
-                  </Menu.Item>
-                ) : (
-                  <Menu.Item className={cn(ITEM_CLASS, 'text-late')} onClick={onSuspend}>
-                    Suspend…
-                  </Menu.Item>
-                )}
-              </Menu.Popup>
-            </Menu.Positioner>
-          </Menu.Portal>
-        </Menu.Root>
-      </GlassCapsule>
-    </TopBarActions>
+    <PlainSection label="More" className="mt-5">
+      <PlainRow onClick={onMessage} detail="Shows at the top of their app" chevron>
+        Message this account
+      </PlainRow>
+      {!account.suspension && (
+        <PlainRow
+          onClick={onSuspend}
+          tone="red"
+          detail="They see a suspended page and can ask to resume"
+        >
+          Suspend…
+        </PlainRow>
+      )}
+    </PlainSection>
   );
 }
 
@@ -156,12 +149,14 @@ function WaitingMails({ account }: { account: AdminAccount }) {
 
 /**
  * One account, on phones (owner, 18 Nov 2026, mock `PHONE-LINEAR-mock/` screen 15): laid out like
- * a mail, with a grey line, the big name and the facts as pills. ··· › Suspend opens a sheet.
+ * a mail, with a grey line, the big name and the facts as pills. Message and Suspend are rows
+ * under them; each opens a sheet.
  * Account facts and counts only, never their mail.
  */
 export function PhoneAccountPage({ accountId }: { accountId: string }) {
   const overview = useAdminOverview();
   const [suspending, setSuspending] = useState(false);
+  const [writing, setWriting] = useState(false);
   if (overview.isLoading) return <SkeletonList rows={3} label="Loading the account" />;
   const account = overview.data?.accounts.find((each) => each.id === accountId);
   if (!account)
@@ -174,7 +169,6 @@ export function PhoneAccountPage({ accountId }: { accountId: string }) {
   const name = accountName(account);
   return (
     <div className="flex flex-col">
-      <MoreMenu account={account} onSuspend={() => setSuspending(true)} />
       <p className="px-0.5 text-[13.5px] leading-[18px] text-text-secondary">
         {accountCrumb(account)}
       </p>
@@ -202,14 +196,26 @@ export function PhoneAccountPage({ accountId }: { accountId: string }) {
       </ul>
       <Suspension account={account} />
       <WaitingMails account={account} />
+      <MoreRows
+        account={account}
+        onMessage={() => setWriting(true)}
+        onSuspend={() => setSuspending(true)}
+      />
       <SuspendSheet account={account} open={suspending} onOpenChange={setSuspending} />
+      <MessageSheet
+        open={writing}
+        onOpenChange={setWriting}
+        accounts={overview.data?.accounts ?? []}
+        to={account.id}
+      />
     </div>
   );
 }
 
-/** The route's page: on laptops every account is in the Admin page's table instead. */
+/** The route's page: on laptops the account opens at the side of the Admin page instead. */
 export function PhoneAccountRoute() {
   const { accountId } = useParams({ from: '/admin_/accounts/$accountId' });
   const phone = !!usePhoneNav();
-  return phone ? <PhoneAccountPage accountId={accountId} /> : <Navigate to="/admin" replace />;
+  if (phone) return <PhoneAccountPage accountId={accountId} />;
+  return <Navigate to="/admin" search={{ tab: 'accounts', account: accountId }} replace />;
 }

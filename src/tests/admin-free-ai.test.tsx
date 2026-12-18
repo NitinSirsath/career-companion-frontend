@@ -235,7 +235,7 @@ describe('on laptops', () => {
     expect(within(panel).queryByRole('button')).toBeNull();
   });
 
-  it("sends one account's waiting mails to the AI from the accounts table", async () => {
+  it("sends one account's waiting mails to the AI from the account's panel", async () => {
     current = overview({
       accounts: [ME, account({ waitingMails: 3, oldestWaitingAt: minutesAgo(2) })],
     });
@@ -243,16 +243,14 @@ describe('on laptops', () => {
       account: account({ waitingMails: 3, oldestWaitingAt: minutesAgo(2) }),
       offered: 3,
     });
-    show();
+    show(`/admin?tab=accounts&account=${PRIYA_ID}`);
     expect(await screen.findByText('3 waiting')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Read now' }));
+    const panel = await screen.findByRole('dialog', { name: 'Priya Shah' });
+    fireEvent.click(within(panel).getByRole('button', { name: 'Read waiting mails now' }));
     await waitFor(() =>
       expect(api.post).toHaveBeenCalledWith(`/api/admin/accounts/${PRIYA_ID}/read-waiting`),
     );
-    expect(await screen.findByRole('button', { name: 'Sent 3' })).toHaveAttribute(
-      'title',
-      'Sent 3 mails to the AI.',
-    );
+    expect(await within(panel).findByText('Sent 3 mails to the AI.')).toBeInTheDocument();
   });
 });
 
@@ -273,19 +271,17 @@ describe('on phones', () => {
     });
   });
 
-  it('shows the free AI state on its row and tries it again on Admin › Free AI', async () => {
+  it('shows the free AI state on the Overview tab and tries it again there', async () => {
     current = overview({ freeAIPauses: [PAUSE] });
     // As the server does: the pause has ended when the page asks again.
     vi.mocked(api.post).mockImplementation(async () => {
       current = overview();
       return { accounts: 0 };
     });
-    show();
-    const row = await screen.findByRole('link', { name: /^Free AI/ });
-    expect(within(row).getByText('Paused for everyone')).toBeInTheDocument();
-
-    cleanup();
+    // The old Admin › Free AI address opens the Admin page, where the free AI is now.
     show('/admin/money');
+    expect(await screen.findByText('Paused for everyone')).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /^Overview/ })).toHaveAttribute('aria-selected', 'true');
     fireEvent.click(await screen.findByRole('button', { name: 'Try free AI now' }));
     await waitFor(() => expect(api.post).toHaveBeenCalledWith('/api/admin/free-ai/retry'));
     expect(await screen.findByText('Tried again. No mails were waiting.')).toBeInTheDocument();

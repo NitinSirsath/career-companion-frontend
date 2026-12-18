@@ -1,6 +1,7 @@
 import type { AdminAccount, AdminOverview } from '../contracts/admin';
 import { clock } from './aiLabels';
 import { accountCounts, aiLabel, count, dayLabel, KEY_PROBLEM, whenLabel } from './admin';
+import { accountState } from './adminAccounts';
 
 // The Admin page's words on phones (owner, 18 Nov 2026, mock `PHONE-LINEAR-mock/` screens 13–15).
 
@@ -24,15 +25,13 @@ export function phoneNumbers(overview: AdminOverview) {
 export const accountName = (account: AdminAccount) => account.name?.trim() || account.email;
 
 /**
- * The grey line under an account's name: what is wrong first (red when suspended), else its email,
+ * The grey line under an account's name: what is wrong first (red for a problem), else its email,
  * else when it signed up.
  */
 export function accountNote(account: AdminAccount): { text: string; red: boolean } {
-  if (account.suspension) return { text: 'Suspended', red: true };
-  if (account.gmail.state === 'SYNC_FAILING') return { text: 'Gmail sync failing', red: true };
-  if (account.gmail.state === 'ACCESS_REMOVED') return { text: 'Gmail access removed', red: true };
-  if (account.ai.keyProblem) return { text: KEY_PROBLEM[account.ai.keyProblem], red: true };
-  if (account.limitsReached.ai) return { text: 'Daily limit reached', red: false };
+  const state = accountState(account);
+  if (state.tone === 'red' || state.tone === 'yellow')
+    return { text: state.text, red: state.tone === 'red' };
   if (account.name?.trim()) return { text: account.email, red: false };
   return { text: `Signed up ${dayLabel(account.createdAt)}`, red: false };
 }

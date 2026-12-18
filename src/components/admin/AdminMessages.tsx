@@ -4,6 +4,7 @@ import type { AdminAccount } from '../../contracts/admin';
 import { OWNER_MESSAGE_MAX_LENGTH, type AdminSentMessage } from '../../contracts/messages';
 import { count } from '../../lib/admin';
 import { devicesWord, EVERYONE, sentLine } from '../../lib/adminMessages';
+import { cn } from '../../lib/utils';
 import { Button } from '../ui/button';
 import { InlineNotification } from '../ui/notification';
 import { Select } from '../ui/select';
@@ -17,9 +18,9 @@ function SentRow({ message }: { message: AdminSentMessage }) {
   const remove = useRemoveMessage();
   const removed = message.removedAt !== null;
   return (
-    <li className="flex items-start gap-3 border-t border-border-subtle px-3.5 py-3 text-sm max-md:px-4 max-md:text-[15px]">
+    <li className="flex items-start gap-3 border-b border-border-subtle py-3 pr-1 pl-2.5 text-sm">
       <div className="min-w-0 flex-1">
-        <p className="mb-1 flex flex-wrap items-center gap-2 text-xs text-text-secondary max-md:text-[13px]">
+        <p className="mb-1 flex flex-wrap items-center gap-2 text-xs text-text-secondary">
           {sentLine(message)}
           {removed && <Tag>Removed</Tag>}
         </p>
@@ -50,7 +51,7 @@ function AlertLine({
   devices: number;
 }) {
   return (
-    <span className="flex items-center gap-2.5 text-sm max-md:text-[15px]">
+    <span className="flex items-center gap-2.5 text-sm">
       <Switch
         label="Also send as an alert"
         checked={checked}
@@ -69,9 +70,10 @@ function AlertLine({
 function SentList({ sent }: { sent: ReturnType<typeof useSentMessages> }) {
   if (sent.isLoading) return <SkeletonList rows={2} label="Loading sent messages" />;
   if (sent.error) return <SectionError title="Could not load sent messages" />;
-  if (!sent.data?.messages.length) return null;
+  if (!sent.data?.messages.length)
+    return <p className="border-y border-border-subtle py-3 pl-2.5 text-sm">None yet.</p>;
   return (
-    <ul aria-label="Sent messages">
+    <ul aria-label="Sent messages" className="border-t border-border-subtle">
       {sent.data.messages.map((message) => (
         <SentRow key={message.id} message={message} />
       ))}
@@ -79,15 +81,54 @@ function SentList({ sent }: { sent: ReturnType<typeof useSentMessages> }) {
   );
 }
 
+/** The right half of the tab: what was sent. */
+function SentColumn({ sent }: { sent: ReturnType<typeof useSentMessages> }) {
+  return (
+    <div className="min-w-0">
+      <h2 className="mb-1.5 text-xs font-semibold text-text-secondary">
+        Sent <span className="font-medium">· last 10</span>
+      </h2>
+      <SentList sent={sent} />
+    </div>
+  );
+}
+
+/** How the message will look at the top of a user's app, as the laptop notice draws it. */
+function Preview({ text }: { text: string }) {
+  return (
+    <div className="mt-6">
+      <h2 className="mb-1.5 text-xs font-semibold text-text-secondary">How they will see it</h2>
+      <div className="flex items-start gap-2.5 rounded-xl bg-surface-subtle py-2.5 pr-3.5 pl-3.5 text-sm leading-5">
+        <span aria-hidden="true" className="mt-1.5 size-[7px] shrink-0 rounded-full bg-link" />
+        <div className="min-w-0 flex-1">
+          <p className="text-xs leading-[18px] text-text-secondary">Message from NorthList</p>
+          <p className={cn('break-words whitespace-pre-line', !text && 'text-text-tertiary')}>
+            {text || 'Your message shows here.'}
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /**
- * Messages (owner, 18 Nov 2026, approved mock `OWNER-MESSAGES-mock/`): write to everyone or one
- * account; it shows at the top of their app until they close it, and can also go out as an alert.
- * Below, the last 10 sent, each with Remove.
+ * The Messages tab on laptops (owner, 18 Nov 2026, approved mock `OWNER-MESSAGES-mock/`; its own
+ * tab since 18 Dec 2026): write to everyone or one account; it shows at the top of their app until
+ * they close it, and can also go out as an alert. Beside it, the last 10 sent, each with Remove.
+ * `to` is the account picked with Message on an account.
  */
-export function AdminMessages({ accounts }: { accounts: readonly AdminAccount[] }) {
+export function AdminMessages({
+  accounts,
+  to: givenTo,
+}: {
+  accounts: readonly AdminAccount[];
+  to?: string;
+}) {
   const sent = useSentMessages();
   const send = useSendMessage();
-  const [to, setTo] = useState<string>(EVERYONE);
+  const [to, setTo] = useState<string>(
+    accounts.some((account) => account.id === givenTo) && givenTo ? givenTo : EVERYONE,
+  );
   const [text, setText] = useState('');
   const [alsoAlert, setAlsoAlert] = useState(false);
   const devices = sent.data?.alertDevices ?? {};
@@ -99,10 +140,12 @@ export function AdminMessages({ accounts }: { accounts: readonly AdminAccount[] 
   ];
   const ready = text.trim().length > 0;
   return (
-    // Laptops (laptop v2, 18 Nov 2026): a flat panel on the right of the Admin page.
-    <section aria-label="Messages" className="panel max-md:rounded-2xl">
+    <section
+      aria-label="Messages"
+      className="grid grid-cols-[minmax(0,440px)_minmax(0,1fr)] items-start gap-12"
+    >
       <form
-        className="flex flex-col gap-3 p-3.5 max-md:px-4 max-md:py-4"
+        className="flex flex-col gap-3"
         onSubmit={(event) => {
           event.preventDefault();
           if (!ready) return;
@@ -121,40 +164,33 @@ export function AdminMessages({ accounts }: { accounts: readonly AdminAccount[] 
           Message to users{' '}
           <span className="font-medium">· shown at the top of the app until closed</span>
         </h2>
-        <Select
-          label="To"
-          options={options}
-          value={to}
-          onValueChange={setTo}
-          className="max-w-sm"
-        />
-        <label htmlFor="owner-message" className="text-[13px] font-medium max-md:text-[15px]">
+        <Select label="To" options={options} value={to} onValueChange={setTo} />
+        <label htmlFor="owner-message" className="text-[13px] font-medium">
           Message
         </label>
         <Textarea
           id="owner-message"
-          rows={3}
+          rows={4}
           maxLength={OWNER_MESSAGE_MAX_LENGTH}
           value={text}
           onChange={(event) => setText(event.target.value)}
-          className="-mt-2 rounded-xl max-md:text-[17px]"
+          className="-mt-2 rounded-xl"
         />
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <AlertLine checked={alsoAlert} onChange={setAlsoAlert} devices={alertCount} />
-          <span className="flex items-center gap-3">
-            <span className="text-xs text-text-secondary tabular-nums">
-              {text.length} / {OWNER_MESSAGE_MAX_LENGTH}
-            </span>
-            <Button type="submit" disabled={!ready} loading={send.isPending}>
-              {send.isPending ? 'Sending…' : 'Send'}
-            </Button>
+        <AlertLine checked={alsoAlert} onChange={setAlsoAlert} devices={alertCount} />
+        <span className="flex items-center justify-end gap-3">
+          <span className="text-xs text-text-secondary tabular-nums">
+            {text.length} / {OWNER_MESSAGE_MAX_LENGTH}
           </span>
-        </div>
+          <Button type="submit" disabled={!ready} loading={send.isPending}>
+            {send.isPending ? 'Sending…' : 'Send'}
+          </Button>
+        </span>
         {send.error && (
           <InlineNotification kind="error">The message was not sent. Try again.</InlineNotification>
         )}
+        <Preview text={text.trim()} />
       </form>
-      <SentList sent={sent} />
+      <SentColumn sent={sent} />
     </section>
   );
 }

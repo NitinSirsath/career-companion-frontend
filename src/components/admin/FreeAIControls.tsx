@@ -22,6 +22,7 @@ import {
 } from '../ui/dialog';
 import { InlineNotification } from '../ui/notification';
 import { Sheet } from '../ui/sheet';
+import { FreeAIMoney } from './FreeAIMoney';
 
 // The owner's free AI controls (owner, 13 Dec 2026): Try free AI now right after a top-up, and the
 // switch on top of FREE_AI_ENABLED. Laptops show them in a panel, phones on Admin › Free AI.
@@ -42,13 +43,13 @@ function tryLabel(pending: boolean, failed: boolean, short: boolean) {
   return short ? 'Try now' : 'Try free AI now';
 }
 
-/** Try now in a Needs a look row: a blue word, as Resume is. */
+/** Try now in a Needs a look row. */
 export function TryFreeAIButton() {
   const retry = useRetryFreeAI();
   return (
     <Button
       size="sm"
-      variant="ghost"
+      variant="secondary"
       loading={retry.isPending}
       title={retry.error ? problem(retry.error) : undefined}
       onClick={() => retry.mutate()}
@@ -100,7 +101,10 @@ function TurnOffDialog({
   );
 }
 
-/** Laptops: the free AI's state, the waiting mails, Try free AI now and Turn off or on. */
+/**
+ * Laptops: the free AI in one panel: its state, the waiting mails, what it cost on OpenRouter, and
+ * Try free AI now and Turn off or on.
+ */
 export function FreeAIPanel({ overview }: { overview: AdminOverview }) {
   const status = freeAIStatus(overview);
   const retry = useRetryFreeAI();
@@ -108,11 +112,12 @@ export function FreeAIPanel({ overview }: { overview: AdminOverview }) {
   const [confirming, setConfirming] = useState(false);
   const failed = retry.error ?? turnOn.error;
   return (
-    <section aria-label="Free AI" className="panel p-3.5 text-sm">
+    <section aria-label="Free AI" className="panel p-4 text-sm">
       <h2 className="mb-2 text-xs font-semibold text-text-secondary">Free AI</h2>
       <p className={cn('font-medium', TONE[status.tone])}>{status.label}</p>
       <p className="mt-0.5 leading-5 text-text-secondary">{status.detail}</p>
       <p className="mt-2 leading-5 text-text-secondary">{waitingSummary(overview.accounts)}</p>
+      <FreeAIMoney />
       {(status.canRetry || status.switchTo) && (
         <div className="mt-3 flex flex-wrap gap-2">
           {status.canRetry && (

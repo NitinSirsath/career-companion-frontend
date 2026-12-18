@@ -197,21 +197,23 @@ describe('the Settings tab', () => {
 });
 
 describe('the Admin page on phones', () => {
-  it('shows four numbers in one line, what needs a look and the accounts as rows', async () => {
+  it('shows four numbers in one line and what needs a look, and the accounts on their tab', async () => {
     show(ADMIN, '/admin');
     expect(await screen.findByText('of 99 places')).toBeInTheDocument();
     for (const label of ['Gmail on', 'New this week', 'AI calls today'])
       expect(screen.getByText(label)).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Needs a look · 1' })).toBeInTheDocument();
-    const sam = screen.getByRole('link', { name: /^Sam Lee/ });
+    // The free AI and its money are on Overview: no page of their own any more.
+    expect(await screen.findByText('$6.18 of $10.00')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /^Sam Lee/ })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: 'Accounts' }));
+    const sam = await screen.findByRole('link', { name: /^Sam Lee/ });
     expect(sam).toHaveAttribute('href', `/admin/accounts/${account().id}`);
     expect(within(sam).getByText('Daily limit reached')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /^Free AI/ })).toHaveAttribute('href', '/admin/money');
-    expect(await screen.findByText('$6.18 left')).toBeInTheDocument();
   });
 
-  it('writes a message to everyone from the bottom bar, with the alert off at first', async () => {
-    show(ADMIN, '/admin');
+  it('writes a message to everyone from the Messages tab, with the alert off at first', async () => {
+    show(ADMIN, '/admin?tab=messages');
     fireEvent.click(await screen.findByRole('button', { name: 'Message to everyone' }));
     const send = await screen.findByRole('button', { name: 'Send' });
     expect(send).toBeDisabled();
@@ -241,8 +243,7 @@ describe('an account page on phones', () => {
     expect(within(facts).getByText('Daily limit')).toBeInTheDocument();
     expect(within(facts).getByText('212 mails · 30 days')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'More for sam.lee@example.com' }));
-    fireEvent.click(await screen.findByRole('menuitem', { name: 'Suspend…' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Suspend…/ }));
     const sheet = await screen.findByRole('dialog', { name: 'Suspend Sam Lee' });
     const suspend = within(sheet).getByRole('button', { name: 'Suspend' });
     expect(suspend).toBeDisabled();
