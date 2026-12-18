@@ -21,7 +21,7 @@ export function PlainSection({
   action,
   className,
   children,
-]}: {
+}: {
   label?: string;
   note?: ReactNode;
   /** With a label: one small thing to do with the whole list, at the right of the label. */
