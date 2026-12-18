@@ -1,6 +1,7 @@
 import { useDevMode } from '../../api/appMode';
-import { BETA_FULL, openApp } from '../../lib/signIn';
+import { ACCOUNT_DELETED, BETA_FULL, openApp } from '../../lib/signIn';
 import { useIsPhone } from '../layout/useIsPhone';
+import { InlineNotification } from '../ui/notification';
 import { CreateTestUserForm } from './CreateTestUserForm';
 import { GoogleSignIn, GoogleSignInProblem } from './GoogleSignIn';
 import { PasswordSignInForm } from './PasswordSignInForm';
@@ -22,7 +23,15 @@ function OrDivider({ words = 'or sign in with email' }: { words?: string }) {
  * Sign-in on tablets and laptops. Prod mode: Google first, then email and password. Dev mode has
  * no Google account, so it offers email and password and a form to create a test user.
  */
-function WideSignIn({ error, next }: { error?: string; next: string | null }) {
+function WideSignIn({
+  error,
+  next,
+  deleted,
+}: {
+  error?: string;
+  next: string | null;
+  deleted?: boolean;
+}) {
   const devMode = useDevMode();
   return (
     <>
@@ -38,6 +47,11 @@ function WideSignIn({ error, next }: { error?: string; next: string | null }) {
             ? 'Dev mode has no Google sign-in. Sign in with a test user, or create one.'
             : 'Every job mail, what it needs from you, and where each application stands.'}
         </p>
+        {deleted && (
+          <InlineNotification kind="success" className="mt-6">
+            {ACCOUNT_DELETED}
+          </InlineNotification>
+        )}
         {error && (
           <div className="mt-6">
             <GoogleSignInProblem error={error} />
@@ -71,11 +85,21 @@ function WideSignIn({ error, next }: { error?: string; next: string | null }) {
 }
 
 /** Sign-in, in the two-halves layout; phones get their own calm screen with the same choices. */
-export function LoginPage({ error, next = null }: { error?: string; next?: string | null }) {
+export function LoginPage({
+  error,
+  next = null,
+  deleted,
+}: {
+  error?: string;
+  next?: string | null;
+  /** The user just deleted their account: the page says so. */
+  deleted?: boolean;
+}) {
   const phone = useIsPhone();
+  const SignIn = phone ? PhoneSignIn : WideSignIn;
   return (
     <SignInLayout>
-      {phone ? <PhoneSignIn error={error} next={next} /> : <WideSignIn error={error} next={next} />}
+      <SignIn error={error} next={next} deleted={deleted} />
     </SignInLayout>
   );
 }
