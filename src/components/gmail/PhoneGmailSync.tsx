@@ -12,6 +12,7 @@ import { PLAIN_ROW, PlainRow, PlainSection } from '../phone/PlainList';
 import { SectionError } from '../ui/section-error';
 import { SkeletonList } from '../ui/skeleton';
 import { DisconnectDialog } from './GmailConnection';
+import { useGoogleSteps } from './useGoogleSteps';
 import { LOOKBACK, LOOKBACK_HELP, useLookbackSave } from './useLookback';
 
 type SyncNow = ReturnType<typeof useSyncNow>;
@@ -93,13 +94,17 @@ export function PhoneConnect({
 }) {
   const copy = gmailConnectionCopy(devMode, status?.status);
   const withFreeAI = useFreeAIWithGmail();
+  const google = useGoogleSteps();
   return (
-    <PlainSection note={withFreeAI && <FreeAIConsentLine />} className="mt-0">
-      <PlainRow>{copy.notConnected}</PlainRow>
-      <PlainRow onClick={() => startGmailConnect(withFreeAI)} tone="blue">
-        {copy.connect}
-      </PlainRow>
-    </PlainSection>
+    <>
+      <PlainSection note={withFreeAI && <FreeAIConsentLine />} className="mt-0">
+        <PlainRow>{copy.notConnected}</PlainRow>
+        <PlainRow onClick={() => google.leave(() => startGmailConnect(withFreeAI))} tone="blue">
+          {copy.connect}
+        </PlainRow>
+      </PlainSection>
+      {google.steps}
+    </>
   );
 }
 
