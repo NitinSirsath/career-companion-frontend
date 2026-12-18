@@ -18,11 +18,14 @@ export const PLAIN_ROW =
 export function PlainSection({
   label,
   note,
+  action,
   className,
   children,
-}: {
+]}: {
   label?: string;
   note?: ReactNode;
+  /** With a label: one small thing to do with the whole list, at the right of the label. */
+  action?: { label: string; onClick: () => void };
   className?: string;
   children: ReactNode;
 }) {
@@ -33,9 +36,20 @@ export function PlainSection({
       className={cn('phone-bleed mb-[22px]', className)}
     >
       {label && (
-        <h2 id={id} className="px-[18px] pb-1.5 text-phone-label text-text-secondary">
-          {label}
-        </h2>
+        <div className="flex items-baseline justify-between gap-3 px-[18px] pb-1.5">
+          <h2 id={id} className="text-phone-label text-text-secondary">
+            {label}
+          </h2>
+          {action && (
+            <button
+              type="button"
+              onClick={action.onClick}
+              className="cursor-pointer text-phone-label text-link transition-opacity duration-300 active:opacity-40 active:duration-0"
+            >
+              {action.label}
+            </button>
+          )}
+        </div>
       )}
       <div className="border-y border-border-subtle">{children}</div>
       {note && <p className="px-[18px] pt-2 text-phone-small text-text-secondary">{note}</p>}
