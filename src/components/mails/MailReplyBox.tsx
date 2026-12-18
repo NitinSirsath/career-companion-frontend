@@ -9,6 +9,7 @@ import { allowSendingUrl, NO_REPLY_NOTE, replyHint } from '../../lib/mailReply';
 import { parseSender } from '../../lib/mails';
 import { docWords } from '../../lib/replyDoc';
 import { useIsPhone } from '../layout/useIsPhone';
+import { useGoogleSteps } from '../gmail/useGoogleSteps';
 import { Button } from '../ui/button';
 import { GmailLink } from '../ui/GmailLink';
 import { MailReplyForm } from './MailReplyForm';
@@ -248,6 +249,7 @@ export function MailReplyBox({
   const kept = useKeptReply(threadId);
   const sandbox = useSandboxMailbox();
   const canSend = useCanSendMail();
+  const google = useGoogleSteps();
   const mailPath = useLocation({ select: (location) => location.pathname });
   const [open, setOpen] = useReplyOpen(replyAsks, startOpen);
   const { closedByUser, close } = useCloseByUser(setOpen);
@@ -263,9 +265,13 @@ export function MailReplyBox({
     box = (
       <ReplyNotice text="NorthList may read your Gmail, but not send from it yet. Allow sending to reply from here. Google asks you once.">
         {elsewhere}
-        <Button type="button" onClick={() => window.location.assign(allowSendingUrl(mailPath))}>
+        <Button
+          type="button"
+          onClick={() => google.leave(() => window.location.assign(allowSendingUrl(mailPath)))}
+        >
           Allow sending
         </Button>
+        {google.steps}
       </ReplyNotice>
     );
   // On phones the floating Reply button opens it: no closed bar under the conversation.
