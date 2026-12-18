@@ -55,7 +55,7 @@
        lit stage joined by a line; a light runs from your work to your AI, to NorthList Posts, to X and LinkedIn -->
   <section class="wrap ap-band" id="how" aria-labelledby="how-title">
     <div class="ap-split rv">
-      <h2 id="how-title" class="ap-h2">From your work<br>to your feed.</h2>
+      <h2 id="how-title" class="ap-h2">From your work<br><span class="t2">to your feed.</span></h2>
       <p class="ap-side">NorthList Posts has no AI of its own. Your AI app does the reading and writing with a small kit of instructions, and the app keeps the drafts until you post.</p>
     </div>
     <div class="lg rv">
@@ -108,12 +108,12 @@
        frame around it. Plays while on screen (posts.ts); still under less motion. -->
   <section class="wrap ap-band" id="draft" aria-labelledby="draft-title">
     <div class="ap-split rv">
-      <h2 id="draft-title" class="ap-h2">Nothing goes out<br>until you tap Post.</h2>
+      <h2 id="draft-title" class="ap-h2">Nothing goes out<br><span class="t2">until you tap Post.</span></h2>
       <p class="ap-side">Each draft says where it came from and why it is worth a post. Add one line of what you think, pick X or LinkedIn, and post. You get ten seconds to undo.</p>
     </div>
     <div class="lg rv">
-      <figure class="lg-stage ps-stage" data-live>
-        <div class="lg-ui ps-draft" aria-hidden="true">
+      <figure class="lg-stage ps-stage" data-live data-drift>
+        <div class="lg-ui ps-draft" aria-hidden="true" data-drift-up style="--drift: 16px">
           <span class="lg-o"><i data-icon="branch" data-size="14"></i>What you shipped · northlist-apply · yesterday</span>
           <span class="why">Why: you merged “Ask before the first application” yesterday.</span>
           <span class="chan"><span class="on"><svg width="12" height="12"><use href="#ps-x"/></svg>X</span><span><svg width="12" height="12"><use href="#ps-in"/></svg>LinkedIn</span></span>
@@ -134,7 +134,7 @@
   <!-- 4. Setup: three cells, a small piece in each, the step number in the caption (as on NorthList Apply) -->
   <section class="wrap ap-band" id="setup" aria-labelledby="setup-title">
     <h2 id="setup-title" class="ap-h2 rv">Set up once.</h2>
-    <ol class="lg rv apx-steps ps-steps">
+    <ol class="lg rv apx-steps ps-steps" data-steps="550">
       <li class="lg-cell">
         <div class="lg-pic" aria-hidden="true">
           <span class="apx-folder"><span class="lg-tile on"><i data-icon="folder" data-size="24"></i></span><em>northlist-posts-kit</em></span>
