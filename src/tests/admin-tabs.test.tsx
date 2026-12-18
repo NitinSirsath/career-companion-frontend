@@ -130,3 +130,106 @@ function show(path = '/admin') {
   );
   return router;
 }
+
+const tab = (name: RegExp | string) => screen.getByRole('tab', { name });
+
+beforeEach(() => {
+  desktopWidth = window.innerWidth;
+  vi.mocked(api.get).mockImplementation(async (url: string) => answer(url));
+  vi.mocked(api.getAISettings).mockRejectedValue(new ApiError('n/a', 'http', 404));
+});
+afterEach(() => {
+  cleanup();
+  setWidth(desktopWidth);
+  vi.clearAllMocks();
+});
+
+describe('the words', () => {
+  it('says how an account is doing, the worst thing first', () => {
+    expect(accountState(PRIYA)).toEqual({ text: 'All good', tone: 'plain' });
+    expect(accountState(MARCO)).toEqual({ text: 'Gmail sync failing', tone: 'red' });
+    expect(accountState(DAN)).toEqual({ text: 'Suspended', tone: 'red' });
+    expect(accountState(account({ waitingMails: 1, oldestWaitingAt: minutesAgo(1) }))).toEqual({
+      text: '1 mail waiting for the AI',
+      tone: 'yellow',
+    });
+    expect(
+      accountState(account({ gmail: { state: 'NOT_CONNECTED', lastSyncedAt: null } })).tone,
+    ).toBe('grey');
+    // Phones: the same words under the name, the email while all is good.
+    expect(accountNote(MARCO)).toEqual({ text: 'Gmail sync failing', red: true });
+    expect(accountNote(PRIYA)).toEqual({ text: 'priya@example.com', red: false });
+  });
+
+  it('filters by what needs a look, suspended and test, and searches name and email', () => {
+    expect(filterCounts(ALL)).toEqual({ all: 5, look: 2, suspended: 1, test: 1 });
+    expect(filterAccounts(ALL, 'look').map((each) => each.email)).toEqual([
+      'marco@example.com',
+      'dan@example.com',
+    ]);
+    // A suspended account that asked nothing waits for the owner, so it does not need a look.
+    const quiet = { ...DAN, suspension: { ...DAN.suspension!, request: null } };
+    expect(accountNeedsLook(quiet)).toBe(false);
+    expect(accountNeedsLook(account({ aiFailedLast24h: 2 }))).toBe(true);
+    expect(filterAccounts(ALL, 'all', ' ROSSI ').map((each) => each.email)).toEqual([
+      'marco@example.com',
+    ]);
+    expect(filterAccounts(ALL, 'test', 'priya')).toEqual([]);
+  });
+
+  it("lists an account's facts, with its waiting mails last", () => {
+    const facts = accountFactRows(MARCO);
+    expect(facts.map((fact) => fact.label)).toEqual([
+      'State',
+      'Signed up',
+      'Last active',
+      'Gmail',
+      'AI',
+      'AI calls a day, at most',
+      'Mails checked, 30 days',
+      'Applications',
+      'Waiting for the AI',
+    ]);
+    expect(facts[3]).toMatchObject({ value: 'Sync failing', tone: 'red' });
+    expect(facts[8].value).toMatch(/^12 mails, since /);
+  });
+
+  it('numbers the tabs on laptops, only Overview on phones, and drops an unknown tab', () => {
+    const counts = { look: 2, accounts: 1234, lists: 3 };
+    expect(adminTabItems(counts, false).map((item) => item.count)).toEqual([
+      2,
+      '1,234',
+      '3',
+      undefined,
+    ]);
+    expect(adminTabItems(counts, true).map((item) => item.count)).toEqual([
+      2,
+      undefined,
+      undefined,
+      undefined,
+    ]);
+    expect(adminTabItems({ look: 0, accounts: 1 }, false)[0].count).toBeUndefined();
+    expect(adminSearchSchema.parse({ tab: 'money', filter: 'look' })).toEqual({ filter: 'look' });
+  });
+});
+
+describe('on laptops', () => {
+  it('opens on Overview, with the accounts, the lists and messages on their own tabs', async () => {
+    show();
+    expect(await screen.findByRole('heading', { name: /^Needs a look/ })).toBeInTheDocument();
+    expect(tab(/^Overview/)).toHaveAttribute('aria-selected', 'true');
+    expect(tab(/^Overview/)).toHaveTextContent('3');
+    expect(tab(/^Accounts/)).toHaveTextContent('5');
+    expect(
+      await within(screen.getByRole('region', { name: 'Free AI' })).findByText('$1.37'),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('table', { name: 'Accounts' })).not.toBeInTheDocument();
+
+    fireEvent.click(tab(/^Lists/));
+    expect(await screen.findByText('noor@example.com')).toBeInTheDocument();
+    fireEvent.click(tab('Messages'));
+    expect(await screen.findByLabelText('Message')).toBeInTheDocument();
+    expect(screen.getByText('Your message shows here.')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Message'), { target: { value: 'Back at 9.' } });
+    expect(screen.getAllByText('Back at 9.')).toHaveLength(2);
+  });
