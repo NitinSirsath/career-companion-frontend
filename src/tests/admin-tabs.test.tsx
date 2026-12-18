@@ -352,4 +352,3 @@ describe('on phones', () => {
     expect(within(sheet).getByRole('combobox', { name: 'To' })).toHaveValue(MARCO.id);
   });
 });
-;
