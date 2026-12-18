@@ -10,6 +10,7 @@ import { gmailConnectionCopy } from '../../lib/gmailConnection';
 import { ONBOARDING_PATH } from '../../lib/onboarding';
 import { cn } from '../../lib/utils';
 import { FreeAIConsentLine } from '../ai/FreeAIConsentLine';
+import { useGoogleSteps } from '../gmail/useGoogleSteps';
 import { MAIL_TYPE_ICON } from '../mails/mailTypeIcons';
 import { Button } from '../ui/button';
 import { DoneLine } from './BasicSteps';
@@ -23,12 +24,15 @@ function useConnect() {
   const sandbox = useSandboxMailbox();
   const freeAI = useFreeAIWithGmail();
   const gmail = useGmailStatus();
+  const google = useGoogleSteps();
   return {
     label: gmailConnectionCopy(sandbox, gmail.data?.status).connect,
     freeAI,
-    connect: () => {
-      window.location.href = gmailConnectUrl(ONBOARDING_PATH, freeAI);
-    },
+    connect: () =>
+      google.leave(() => {
+        window.location.href = gmailConnectUrl(ONBOARDING_PATH, freeAI);
+      }),
+    googleSteps: google.steps,
   };
 }
 
@@ -74,7 +78,7 @@ function Connected({
 export function GmailStep() {
   const gmail = useGmailStatus();
   const reading = useAIReading();
-  const { label, freeAI, connect } = useConnect();
+  const { label, freeAI, connect, googleSteps } = useConnect();
   const sandbox = useSandboxMailbox();
   const connected = !!gmail.data?.connected;
   const syncing = connected && gmail.data?.syncStatus === 'SYNCING' && !gmail.data.lastSyncedAt;
@@ -102,6 +106,7 @@ export function GmailStep() {
         {!connected && freeAI && <FreeAIConsentLine className="mt-3" />}
         <p className="ob-consent">You can connect later from Today.</p>
       </div>
+      {googleSteps}
     </Frame>
   );
 }
@@ -215,7 +220,7 @@ export function DoneStep() {
   const { leave } = useFlow();
   const gmail = useGmailStatus();
   const reading = useAIReading();
-  const { label, freeAI, connect } = useConnect();
+  const { label, freeAI, connect, googleSteps } = useConnect();
   const open = { label: 'Open Dashboard', onClick: () => leave('/dashboard') };
   if (!gmail.data?.connected)
     return (
@@ -233,6 +238,7 @@ export function DoneStep() {
           {freeAI && <FreeAIConsentLine className="mt-3" />}
           <p className="ob-consent">Or later from Today. Nothing is read until you do.</p>
         </div>
+        {googleSteps}
       </Frame>
     );
   return (
