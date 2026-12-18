@@ -158,3 +158,109 @@ function Numbers({ overview }: { overview: AdminOverview }) {
     </dl>
   );
 }
+
+/** How many of the newest accounts the Overview shows. */
+const NEWEST_SHOWN = 5;
+
+/** One of the newest accounts: a row that opens it at the side. */
+function NewestRow({ account, onOpen }: { account: AdminAccount; onOpen: () => void }) {
+  const state = accountState(account);
+  const name = accountName(account);
+  return (
+    <li className="border-b border-border-subtle">
+      <button
+        type="button"
+        onClick={onOpen}
+        className="grid w-full cursor-pointer grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)_minmax(0,1fr)_56px_16px] items-center gap-4 px-2.5 py-2.5 text-left text-sm transition-colors duration-70 ease-standard hover:bg-layer-hover"
+      >
+        <span className="truncate font-medium">{name}</span>
+        <span className="truncate text-text-secondary">
+          {name === account.email ? '' : account.email}
+        </span>
+        <span className={cn('truncate', STATE_TONE_CLASS[state.tone])}>{state.text}</span>
+        <span className="text-right text-text-tertiary tabular-nums">
+          {dayLabel(account.createdAt)}
+        </span>
+        <ChevronRightIcon size={15} aria-hidden="true" className="text-text-tertiary" />
+      </button>
+    </li>
+  );
+}
+
+/** The Messages panel: when the last one went out, and the way to the Messages tab. */
+function MessagesShortcut({ view }: { view: AdminView }) {
+  const sent = useSentMessages();
+  return (
+    <section aria-label="Messages" className="panel p-4 text-sm">
+      <h2 className="mb-2 text-xs font-semibold text-text-secondary">Messages</h2>
+      <p className="text-text-secondary">{lastSentLabel(sent.data?.messages[0]?.sentAt)}</p>
+      <Button
+        size="sm"
+        variant="secondary"
+        className="mt-3"
+        onClick={() => view.go({ tab: 'messages' })}
+      >
+        Write a message
+      </Button>
+    </section>
+  );
+}
+
+/**
+ * The Overview tab on laptops (owner, 18 Dec 2026, mock `MOCKS/admin-1218/`): what needs the owner
+ * first, each row with its button; then how full the beta is, AI use and the newest accounts. The
+ * free AI's state and money are one panel at the right.
+ */
+export function AdminOverviewTab({
+  overview,
+  items,
+  view,
+}: {
+  overview: AdminOverview;
+  items: LookItem[];
+  view: AdminView;
+}) {
+  const newest = overview.accounts.slice(0, NEWEST_SHOWN);
+  return (
+    <div className="grid grid-cols-[minmax(0,1fr)_320px] items-start gap-8">
+      <div className="min-w-0">
+        <SectionTitle title="Needs a look" note={items.length ? `· ${items.length}` : undefined} />
+        <NeedsALook items={items} view={view} />
+        <SectionTitle title="The beta" />
+        <Numbers overview={overview} />
+        <SectionTitle title="AI use" note="· AI calls per day, all accounts, last 14 days" />
+        <CallsChart days={overview.aiCallsByDay} />
+        <p className="mt-2 text-xs leading-[18px] text-text-tertiary">
+          Today&rsquo;s bar is lighter: the day is not over. Days are UTC days, like the AI daily
+          limits.
+        </p>
+        <SectionTitle
+          title="Newest accounts"
+          end={
+            <Button
+              size="sm"
+              variant="ghost"
+              className="h-6 px-1.5"
+              onClick={() => view.go({ tab: 'accounts' })}
+            >
+              All {count(overview.accounts.length)} accounts
+            </Button>
+          }
+        />
+        <ul className="border-t border-border-subtle">
+          {newest.map((account) => (
+            <NewestRow
+              key={account.id}
+              account={account}
+              onOpen={() => view.go({ tab: view.tab, account: account.id })}
+            />
+          ))}
+        </ul>
+      </div>
+      <div className="flex flex-col gap-3 lg:sticky lg:top-20">
+        <FreeAIPanel overview={overview} />
+        <MessagesShortcut view={view} />
+      </div>
+    </div>
+  );
+}
