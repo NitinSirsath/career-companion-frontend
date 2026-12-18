@@ -1,5 +1,6 @@
 import { differenceInCalendarDays, format } from 'date-fns';
 import type { ConversationDetail, ConversationRequest } from '../contracts/conversation';
+import { isLinkedInMessages, LINKEDIN_REPLY } from './linkedInMessage';
 import { askingMessageId } from './mailThread';
 import { CLOSED_REASON_LABEL, fakeOfferStep, mailDate, parseSender, requestPastDue } from './mails';
 import { MISSED, missedWhy } from './missed';
@@ -121,6 +122,12 @@ const askerOf = (detail: ConversationDetail) =>
   detail.mails.find((mail) => mail.id === detail.conversation.request?.emailId)?.sender ??
   detail.conversation.sender;
 
+/** A step from LinkedIn's mail "Priya Nair sent you a message": it is done on LinkedIn. */
+export function onLinkedIn(detail: ConversationDetail): boolean {
+  const asked = detail.conversation.request;
+  return !!asked && !asked.canReply && isLinkedInMessages(askerOf(detail));
+}
+
 /**
  * The line on top of the step (owner, 30 Nov 2026): its state first, then when. "Needs you · Due
  * Wed, 11:59 PM · in 2 days", "Overdue · was due today, 8:00 AM", "Waiting on Ravi · since Nov
@@ -149,9 +156,14 @@ export function stepTopLine(detail: ConversationDetail, long = false, now = new 
 
 const isText = (part: string | null): part is string => !!part;
 
-/** The step's one main button: answer the mail, or show the mail that holds the link. */
+/**
+ * The step's one main button: answer the mail, show the mail that holds the link, or open the
+ * LinkedIn chat that LinkedIn's mail points to (read from that mail, so the thread is needed).
+ */
 export type StepAction =
-  { kind: 'reply'; label: string } | { kind: 'show'; label: string; messageId: string };
+  | { kind: 'reply'; label: string }
+  | { kind: 'show'; label: string; messageId: string }
+  | { kind: 'linkedin'; label: string; threadId: string; messageId: string };
 
 export function stepAction(detail: ConversationDetail, now = new Date()): StepAction | null {
   const asked = detail.conversation.request;
@@ -161,6 +173,9 @@ export function stepAction(detail: ConversationDetail, now = new Date()): StepAc
     return { kind: 'reply', label: name ? `Reply to ${name}` : 'Reply' };
   const messageId = askingMessageId(detail);
   if (!messageId) return null;
+  const threadId = detail.conversation.threadId;
+  if (threadId && onLinkedIn(detail))
+    return { kind: 'linkedin', label: LINKEDIN_REPLY, threadId, messageId };
   return {
     kind: 'show',
     label: name ? `Show ${possessive(name)} mail` : 'Show the mail',

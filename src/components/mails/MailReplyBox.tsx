@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation } from '@tanstack/react-router';
-import { ReplyIcon } from 'lucide-react';
+import { ExternalLinkIcon, ReplyIcon } from 'lucide-react';
 import { useSandboxMailbox } from '../../api/appMode';
 import { useCanSendMail } from '../../api/mailbox';
 import type { DraftDoc } from '../../contracts/conversation';
 import { useKeptReply } from '../../lib/keptReply';
+import { LINKEDIN_NOTE, LINKEDIN_REPLY, openLinkedInChat } from '../../lib/linkedInMessage';
 import { allowSendingUrl, NO_REPLY_NOTE, replyHint } from '../../lib/mailReply';
 import { parseSender } from '../../lib/mails';
 import { docWords } from '../../lib/replyDoc';
@@ -16,6 +17,7 @@ import { MailReplyForm } from './MailReplyForm';
 import { Sheet, SheetCenterHeader } from '../ui/sheet';
 import { PhoneReplySlots } from './phoneReplySlots';
 import type { ReplyAi } from './ReplyAiHelp';
+import { useLinkedInChat } from './useLinkedInChat';
 
 const NOBODY_WROTE =
   'Nobody else wrote in this conversation, so there is no mail to reply to here.';
@@ -33,6 +35,23 @@ function ReplyNotice({ text, children }: { text: string; children: React.ReactNo
       </div>
       <div className="flex flex-wrap items-center gap-3">{children}</div>
     </section>
+  );
+}
+
+/**
+ * In place of the reply box when a reply would reach nobody. LinkedIn's mail that someone wrote
+ * there (owner, 14 Dec 2026) opens the chat instead: the message and the reply are on LinkedIn.
+ */
+function NoReplyNotice({ threadId, children }: { threadId: string; children: React.ReactNode }) {
+  const chat = useLinkedInChat(threadId);
+  if (!chat) return <ReplyNotice text={NO_REPLY_NOTE}>{children}</ReplyNotice>;
+  return (
+    <ReplyNotice text={LINKEDIN_NOTE}>
+      <Button type="button" onClick={() => openLinkedInChat(chat)}>
+        <ExternalLinkIcon size={16} aria-hidden="true" />
+        {LINKEDIN_REPLY}
+      </Button>
+    </ReplyNotice>
   );
 }
 
@@ -260,7 +279,7 @@ export function MailReplyBox({
   if (!replyTo) box = <ReplyNotice text={NOBODY_WROTE}>{elsewhere}</ReplyNotice>;
   // Nobody reads mail sent to this address.
   else if (canReply === false)
-    box = barSaysNoReply ? null : <ReplyNotice text={NO_REPLY_NOTE}>{elsewhere}</ReplyNotice>;
+    box = barSaysNoReply ? null : <NoReplyNotice threadId={threadId}>{elsewhere}</NoReplyNotice>;
   else if (canSend === false)
     box = (
       <ReplyNotice text="NorthList may read your Gmail, but not send from it yet. Allow sending to reply from here. Google asks you once.">

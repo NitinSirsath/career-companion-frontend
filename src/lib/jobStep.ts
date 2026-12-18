@@ -36,12 +36,13 @@ export function stepNote(
   asked: ConversationRequest,
   pastDue: boolean,
   phone = false,
+  linkedIn = false,
 ): string | null {
   if (asked.state === 'REPLIED') return repliedNote(asked);
   if (asked.state !== 'OPEN') return null;
   if (asked.replyRead === 'NOT_ANSWERED' && asked.repliedAt)
     return `${repliedLine(asked.repliedAt)}, but your reply does not answer this yet.`;
-  const how = howItCloses(asked, pastDue, phone);
+  const how = howItCloses(asked, pastDue, phone, linkedIn);
   // They answered the user's question (owner, 17 Nov 2026): the ask stands again.
   if (asked.replyRead !== 'THEY_ANSWERED') return how;
   const when = asked.theyAnsweredAt ? ` ${mailDate(asked.theyAnsweredAt)}` : '';
@@ -57,8 +58,13 @@ function repliedNote(asked: ConversationRequest): string | null {
     : null;
 }
 
-/** What closes an open step. */
-function howItCloses(asked: ConversationRequest, pastDue: boolean, phone: boolean): string {
+/** What closes an open step. One from LinkedIn's mail is done on LinkedIn (`linkedIn`). */
+function howItCloses(
+  asked: ConversationRequest,
+  pastDue: boolean,
+  phone: boolean,
+  linkedIn: boolean,
+): string {
   if (asked.askKind === 'REPLY_BY_MAIL')
     return pastDue
       ? 'Closes when your reply answers it, or when you set the application to Rejected or Closed.'
@@ -66,6 +72,7 @@ function howItCloses(asked: ConversationRequest, pastDue: boolean, phone: boolea
   if (asked.askKind === 'OUTSIDE_MAIL' && asked.canReply)
     return 'Closes by itself when you reply that you did it, or when they confirm it.';
   const where = phone ? '' : ' in "⋯"';
+  if (linkedIn) return `When you've replied on LinkedIn, choose "I did this"${where}.`;
   return asked.canReply
     ? `When you have done it, choose "I did this"${where}.`
     : `This sender can't get a reply. When you've done it, choose "I did this"${where}.`;

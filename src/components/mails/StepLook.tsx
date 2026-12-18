@@ -1,11 +1,13 @@
-import { ArrowDownIcon, ReplyIcon } from 'lucide-react';
+import { ArrowDownIcon, ExternalLinkIcon, ReplyIcon } from 'lucide-react';
 import type { ConversationRequest } from '../../contracts/conversation';
 import { showMail } from '../../lib/jobStep';
+import { openLinkedInChat } from '../../lib/linkedInMessage';
 import { requestTitle } from '../../lib/mails';
 import type { StepAction, StepTone } from '../../lib/nextStep';
 import { cn } from '../../lib/utils';
 import { Button } from '../ui/button';
 import { Ring } from '../ui/ring';
+import { useLinkedInChat } from './useLinkedInChat';
 
 /*
  * The parts of the Next step's look (owner, 30 Nov 2026, mock `NEXTSTEP-mock/`, "A+"), the same
@@ -121,8 +123,26 @@ export function StepWords({
 }
 
 /**
+ * "Reply on LinkedIn" opens the chat that LinkedIn's mail points to; until the mail is read from
+ * Gmail, it shows that mail, whose own Reply goes there too.
+ */
+function LinkedInStepButton({ action }: { action: Extract<StepAction, { kind: 'linkedin' }> }) {
+  const chat = useLinkedInChat(action.threadId);
+  return (
+    <Button
+      className="max-w-full rounded-full"
+      onClick={() => (chat ? openLinkedInChat(chat) : showMail(action.messageId))}
+    >
+      <ExternalLinkIcon size={16} aria-hidden="true" />
+      <span className="truncate">{action.label}</span>
+    </Button>
+  );
+}
+
+/**
  * The step's one main button: Reply opens the reply box; "Show Hooli's mail" scrolls to the mail
- * that holds the link. While it shows, the page's other big buttons step back (owner, 30 Nov 2026).
+ * that holds the link; "Reply on LinkedIn" opens the chat. While it shows, the page's other big
+ * buttons step back (owner, 30 Nov 2026).
  */
 export function StepMainButton({
   action,
@@ -135,6 +155,12 @@ export function StepMainButton({
   rise: boolean;
   className?: string;
 }) {
+  if (action.kind === 'linkedin')
+    return (
+      <div className={cn('flex', rise && 'edge-rise', className)}>
+        <LinkedInStepButton action={action} />
+      </div>
+    );
   const reply = action.kind === 'reply';
   return (
     <div className={cn('flex', rise && 'edge-rise', className)}>
