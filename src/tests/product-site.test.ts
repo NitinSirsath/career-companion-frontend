@@ -329,7 +329,10 @@ describe("Home's hero", () => {
   it('shows the Mails page as a still picture, not a working copy of the app', () => {
     const home = doc('home');
     const section = home.querySelector('#app')!;
-    expect(section.querySelector('h2')?.textContent).toBe('Every job mail,in one list.');
+    // The title is two-tone: its white sentence, then a grey one.
+    expect(section.querySelector('h2')?.textContent).toBe(
+      'Every job mail,in one list.Each with its next step.',
+    );
     // In front the Mails page; behind it the app's sidebar, showing on the left only.
     expect(section.querySelector('.ha-front .ha-head b')?.textContent).toBe('Mails');
     expect(section.querySelectorAll('.ha-front .ha-row')).toHaveLength(5);
@@ -370,6 +373,43 @@ describe('the Mobile page', () => {
     const text = doc('mobile').body.textContent ?? '';
     expect(text).toMatch(/Add to Home Screen/);
     expect(text).not.toMatch(/App Store|Google Play|Play Store/);
+  });
+});
+
+describe('motion below the heroes', () => {
+  it("pins Home's story to four steps, each with a part of the stage", () => {
+    const home = doc('home');
+    const steps = [...home.querySelectorAll('.pn-steps [data-step-go]')];
+    expect(steps.map((s) => s.getAttribute('data-step-go'))).toEqual(['0', '1', '2', '3']);
+    const shown = [...home.querySelectorAll('[data-story] [data-at]')].map((part) =>
+      Number(part.getAttribute('data-at')),
+    );
+    expect(Math.max(...shown)).toBe(steps.length - 1);
+    expect(home.querySelector('[data-story] [data-typed]')?.textContent).toMatch(/Tuesday/);
+  });
+
+  it('lands numbered steps in turn on Home, NorthList Apply and NorthList Posts', () => {
+    expect(doc('home').querySelectorAll('[data-steps] > li')).toHaveLength(3);
+    expect(doc('automation').querySelectorAll('[data-steps] > li')).toHaveLength(4);
+    expect(doc('posts').querySelectorAll('[data-steps] > li')).toHaveLength(3);
+  });
+
+  it('drifts pictures only inside a stage that is marked for it, and never in a hero', () => {
+    for (const page of Object.keys(PAGES) as Page[]) {
+      const d = doc(page);
+      for (const piece of d.querySelectorAll('[data-drift-up], [data-drift-down]')) {
+        expect(piece.closest('[data-drift]')).not.toBeNull();
+        expect(piece.closest('[data-film-hero], .apx-hero, .pr-hero, .dt-hero')).toBeNull();
+      }
+    }
+    expect(doc('mobile').querySelectorAll('[data-drift] [data-drift-up]')).toHaveLength(1);
+  });
+
+  it('keeps the page cross-fade in one place', () => {
+    const css = (name: string) =>
+      readFileSync(resolve(__dirname, '../../site/styles', name), 'utf8');
+    expect(css('chrome.css')).toContain('@view-transition');
+    expect(css('life.css')).not.toContain('view-transition');
   });
 });
 
