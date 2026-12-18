@@ -1,0 +1,59 @@
+/*
+ * Small life below the heroes, on every page (owner, 17-18 Dec 2026; scripts in site/runtime/life.ts and
+ * site/runtime/steps.ts): two-tone titles, cells and steps that land in turn, big pictures that drift
+ * with the scroll, and a soft light that follows the pointer over the lined frames. No hero is touched.
+ * No motion under reduced motion or `?static`.
+ */
+
+/* ---------- Two-tone titles (as linear.app today): the title in white, its second sentence in grey ---------- */
+.t2 { display: inline-block; color: var(--text-3); text-wrap: balance; }
+
+/* ---------- The pointer's light on the lined frames ---------- */
+/* How bright the hairlines get under the pointer; registered so it can fade in and out */
+@property --spot {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .lg, .st-grid { position: relative; --vx: -600px; --vy: -600px; transition: --spot 400ms var(--ease-out); }
+  .lg:hover, .st-grid:hover { --spot: 1; }
+  /* The hairlines are the frame's own colour showing between the cells: the light is drawn into it, placed by the window so the frame and its rows agree */
+  html:not(.no-motion) .lg, html:not(.no-motion) .lg > .lg-row {
+    background: radial-gradient(280px circle at var(--vx) var(--vy), rgb(255 255 255 / calc(var(--spot) * 0.24)), transparent 72%) fixed, var(--line); }
+  /* And a much fainter pool of light over the cells themselves */
+  html:not(.no-motion) :is(.lg, .st-grid)::after { content: ''; position: absolute; inset: 0; z-index: 3; pointer-events: none;
+    background: radial-gradient(460px circle at var(--vx) var(--vy), rgb(255 255 255 / calc(var(--spot) * 0.035)), transparent 72%) fixed; }
+}
+
+/* ---------- A frame's cells rise in turn when the frame comes into view ---------- */
+.lg-row > .lg-cell:nth-child(2) { --c: 1; }
+.lg-row > .lg-cell:nth-child(3) { --c: 2; }
+.lg-row > .lg-cell:nth-child(4) { --c: 3; }
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.no-motion) .lg.rv .lg-row > .lg-cell > * { transition: opacity 700ms var(--ease-out) calc(var(--c, 0) * 110ms + 150ms), translate 700ms var(--ease-out) calc(var(--c, 0) * 110ms + 150ms); }
+  html:not(.no-motion) .lg.rv:not(.in) .lg-row > .lg-cell > * { opacity: 0; translate: 0 12px; }
+}
+
+/* ---------- Numbered steps: the cells land one after another, each lit for its turn (site/runtime/steps.ts) ---------- */
+.st-seq > * > * { transition: opacity 600ms var(--ease-out); }
+.st-seq > :not(.in) > * { opacity: 0; }
+.st-seq > * { position: relative; }
+.st-seq > ::before { content: ''; position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity 900ms var(--ease-out);
+  background: radial-gradient(90% 60% at 50% 0%, rgb(255 255 255 / 0.075), transparent 72%); }
+.st-seq > .lit::before { opacity: 1; }
+.st-seq > .lit :is(.st-cap, .lg-cap) .n { color: var(--text); }
+
+/* ---------- Big pictures drift a little as they cross the window (as linear.app's do) ---------- */
+/* `data-drift` on the stage; `data-drift-up` / `data-drift-down` on what moves, `--drift` for how far. Decoration only: no fallback needed */
+@keyframes lf-up { from { translate: 0 var(--drift, 24px); } to { translate: 0 calc(var(--drift, 24px) * -1); } }
+@keyframes lf-down { from { translate: 0 calc(var(--drift, 12px) * -1); } to { translate: 0 var(--drift, 12px); } }
+@media (min-width: 600px) and (prefers-reduced-motion: no-preference) {
+  @supports ((animation-timeline: view()) and (animation-range: entry)) {
+    html:not(.no-motion) [data-drift] { view-timeline: --lf block; }
+    html:not(.no-motion) [data-drift-up] { animation: lf-up auto linear both; animation-timeline: --lf; animation-range: cover 0% cover 100%; }
+    html:not(.no-motion) [data-drift-down] { animation: lf-down auto linear both; animation-timeline: --lf; animation-range: cover 0% cover 100%; }
+    /* A photo that drifts inside its frame is a little larger than the frame, so its edges never show */
+    html:not(.no-motion) img[data-drift-down] { scale: 1.1; }
+  }
+}
