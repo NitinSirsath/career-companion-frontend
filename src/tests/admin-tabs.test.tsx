@@ -101,12 +101,15 @@ const INVITE = {
   createdAt: minutesAgo(60 * 30),
 };
 
+const MEMBER = { email: 'core@example.com', name: 'Core Member', joinedAt: minutesAgo(60 * 5) };
+
 function answer(url: string) {
   if (url === '/api/admin') return overview();
   if (url === '/api/admin/free-ai-money')
     return { state: 'OK', todayUsd: 0.03, monthUsd: 1.63, limitUsd: 3, leftUsd: 1.37 };
   if (url === '/api/admin/messages') return { messages: [], alertDevices: {} };
   if (url === '/api/admin/invites') return { invites: [INVITE] };
+  if (url === '/api/admin/core-list') return { members: [MEMBER] };
   return Promise.reject(new ApiError('Not found', 'http', 404, 'NOT_FOUND'));
 }
 
@@ -227,6 +230,11 @@ describe('on laptops', () => {
 
     fireEvent.click(tab(/^Lists/));
     expect(await screen.findByText('noor@example.com')).toBeInTheDocument();
+    // The core list is first on the tab; the tab counts the people on both lists.
+    const lists = screen.getAllByRole('heading', { level: 2 }).map((each) => each.textContent);
+    expect(lists).toEqual(['Core list· 1', 'Release invites· 1']);
+    expect(screen.getByText('core@example.com')).toBeInTheDocument();
+    await waitFor(() => expect(tab(/^Lists/)).toHaveTextContent('2')
     fireEvent.click(tab('Messages'));
     expect(await screen.findByLabelText('Message')).toBeInTheDocument();
     expect(screen.getByText('Your message shows here.')).toBeInTheDocument();
@@ -325,7 +333,11 @@ describe('on phones', () => {
   it('lists the invites with Copy emails on top, and the message bar only on Messages', async () => {
     show('/admin?tab=lists');
     expect(await screen.findByText('noor@example.com')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Copy emails' })).toBeInTheDocument();
+    expect(screen.getAllByRole('heading', { level: 2 }).map((each) => each.textContent)).toEqual([
+      'Core list · 1',
+      'Release invites · 1',
+    ]);
+    expect(screen.getAllByRole('button', { name: 'Copy emails' })).toHaveLength(2);
     fireEvent.click(tab('Messages'));
     expect(await screen.findByRole('button', { name: 'Message to everyone' })).toBeInTheDocument();
     expect(await screen.findByText('None yet.')).toBeInTheDocument();
