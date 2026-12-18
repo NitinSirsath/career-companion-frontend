@@ -234,7 +234,7 @@ describe('on laptops', () => {
     const lists = screen.getAllByRole('heading', { level: 2 }).map((each) => each.textContent);
     expect(lists).toEqual(['Core list· 1', 'Release invites· 1']);
     expect(screen.getByText('core@example.com')).toBeInTheDocument();
-    await waitFor(() => expect(tab(/^Lists/)).toHaveTextContent('2')
+    await waitFor(() => expect(tab(/^Lists/)).toHaveTextContent('2'));
     fireEvent.click(tab('Messages'));
     expect(await screen.findByLabelText('Message')).toBeInTheDocument();
     expect(screen.getByText('Your message shows here.')).toBeInTheDocument();
