@@ -320,4 +320,4 @@ describe('on phones', () => {
     expect(marco).toHaveAttribute('href', `/admin/accounts/${MARCO.id}`);
     expect(screen.queryByRole('link', { name: /^Priya Shah/ })).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Accounts · 2' })).toBeInTheDocument();
-  });;
+  });
