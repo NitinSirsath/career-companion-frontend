@@ -154,3 +154,122 @@ const PLACES = [
     show: () => renderPart(replyBox, queries()),
   },
 ];
+
+/** Where the page went: by `location.href`, or by `location.assign`. */
+const wentTo = () =>
+  window.location.href || (assign.mock.calls[assign.mock.calls.length - 1]?.[0] as string);
+
+/** Waits until the backend has said its mode and who is signed in: only then is Google known. */
+const backendAnswered = () =>
+  waitFor(() => {
+    expect(fetch).toHaveBeenCalledWith('/api/app-mode', expect.anything());
+    expect(fetch).toHaveBeenCalledWith('/api/auth/me', expect.anything());
+  });
+
+const whyDialog = () => screen.findByRole('dialog', { name: GOOGLE_STEPS.why.title });
+const tapsDialog = () => screen.findByRole('dialog', { name: GOOGLE_STEPS.taps.title });
+
+async function openSteps(button: RegExp = /^Connect Gmail$/) {
+  await backendAnswered();
+  // The answers are in the page a moment after the requests went out.
+  await waitFor(async () => {
+    fireEvent.click(await screen.findByRole('button', { name: button }));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+  return within(await whyDialog());
+}
+
+beforeEach(() => {
+  answers('prod', false);
+  membership = { member: false, since: null };
+  members = [];
+  assign.mockReset();
+  vi.stubGlobal('location', { href: '', assign });
+  sessionStorage.clear();
+  vi.mocked(api.getGmailStatus).mockResolvedValue(NOT_CONNECTED);
+  // No free AI here, so Connect Gmail goes to Google's plain address.
+  vi.mocked(api.getAISettings).mockResolvedValue(
+    makeAISettings({ offeredProviders: ['openrouter'] }),
+  );
+  vi.mocked(api.getAIReading).mockRejectedValue(new Error('not in this test'));
+  vi.mocked(api.get).mockImplementation(async (path: string) => {
+    if (path === '/api/alerts/key') return { available: false };
+    if (path === '/api/core-list') return membership;
+    if (path === '/api/admin/core-list') {
+      if (members instanceof Error) throw members;
+      return { members };
+    }
+    throw new Error(`unexpected GET ${path}`);
+  });
+  vi.mocked(api.post).mockImplementation(async (path: string, body?: unknown) => {
+    if (path !== '/api/core-list') throw new Error(`unexpected POST ${path}`);
+    const join = (body as { member: boolean }).member;
+    membership = { member: join, since: join ? JOINED : null };
+    return membership;
+  });
+});
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+  vi.unstubAllGlobals();
+  resetOnboardingForTests();
+});
+
+describe('where the steps before Google show', () => {
+  it('is only where Gmail is really Google: prod mode and no test account, both known', () => {
+    expect(showsGoogleWarning('prod', false)).toBe(true);
+    expect(showsGoogleWarning('prod', true)).toBe(false);
+    expect(showsGoogleWarning('dev', false)).toBe(false);
+    expect(showsGoogleWarning(undefined, false)).toBe(false);
+    expect(showsGoogleWarning('prod', undefined)).toBe(false);
+  });
+});
+
+describe.each(PLACES)('the steps before Google at $name', ({ name, button, goes, show }) => {
+  const sends = name === 'Allow sending under a mail';
+  beforeEach(() => {
+    if (sends) vi.mocked(api.getGmailStatus).mockResolvedValue(READ_ONLY);
+  });
+
+  it('opens on the click, says why and what to tap, and only then leaves for Google', async () => {
+    show();
+    const why = await openSteps(button);
+    expect(wentTo()).toBeFalsy();
+    expect(why.getByText('Step 1 of 2')).toBeInTheDocument();
+    expect(why.getByText(/The lab charges more than \$700 for it/)).toBeInTheDocument();
+    expect(why.getByText(/I will buy the check/)).toBeInTheDocument();
+    expect(why.getByRole('region', { name: CORE_LIST.title })).toBeInTheDocument();
+
+    fireEvent.click(why.getByRole('button', { name: 'Next' }));
+    const taps = within(await tapsDialog());
+    expect(taps.getByText('Step 2 of 2')).toBeInTheDocument();
+    const list = within(taps.getByRole('list')).getAllByRole('listitem');
+    expect(list.map((item) => item.textContent)).toEqual([
+      '1Tap Advanced, at the bottom left.',
+      '2Tap “Go to NorthList (unsafe)”.',
+    ]);
+    expect(wentTo()).toBeFalsy();
+
+    fireEvent.click(taps.getByRole('button', { name: 'Continue to Google' }));
+    expect(wentTo()).toBe(goes);
+    expect(taps.getByRole('button', { name: 'Continue to Google' })).toBeDisabled();
+  });
+
+  it.each([
+    ['in dev mode', 'dev', false],
+    ['for a test account', 'prod', true],
+  ] as const)(
+    'goes straight on %s: the mail sandbox has no Google screen',
+    async (_, mode, test) => {
+      answers(mode, test);
+      show();
+      await backendAnswered();
+      // The sandbox's own words show that both answers are in the page.
+      if (sends) await screen.findByRole('link', { name: 'Open in the mail sandbox' });
+      else await screen.findByRole('button', { name: /sandbox mailbox/ });
+      fireEvent.click(screen.getByRole('button', { name: button }));
+      expect(wentTo()).toBe(goes);
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    },
+  );
+});
