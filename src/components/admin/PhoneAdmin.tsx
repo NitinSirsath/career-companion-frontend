@@ -7,6 +7,7 @@ import { adminTabItems } from '../../lib/adminTabs';
 import { cn } from '../../lib/utils';
 import { PlainRow, PlainSection } from '../phone/PlainList';
 import { TabPanel, Tabs } from '../ui/tabs';
+import { PhoneCoreList } from './AdminCoreList';
 import { PhoneInvites } from './AdminInvites';
 import { CallsChart } from './CallsChart';
 import { PhoneFreeAI, PhoneTryAction } from './FreeAIControls';
@@ -173,6 +174,7 @@ export function PhoneAdmin({ overview }: { overview: AdminOverview }) {
         />
       </TabPanel>
       <TabPanel value="lists" className="pt-5">
+        <PhoneCoreList />
         <PhoneInvites />
       </TabPanel>
       <TabPanel value="messages" className="pt-5">
