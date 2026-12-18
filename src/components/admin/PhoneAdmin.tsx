@@ -84,7 +84,7 @@ function LookRow({ item, onShow }: { item: LookItem; onShow: () => void }) {
           )}
         </>
       }
-      end={lookAction(item, onShow)}}
+      end={lookAction(item, onShow)}
     >
       {item.title}
     </PlainRow>
