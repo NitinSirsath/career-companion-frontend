@@ -10,6 +10,7 @@ import { FactList, SettingsSection } from '../layout/SettingsSection';
 import { SectionError } from '../ui/section-error';
 import { SkeletonList } from '../ui/skeleton';
 import { AlertsSection } from './AlertsSection';
+import { DeleteAccount } from './DeleteAccount';
 import { SetPasswordForm } from './SetPasswordForm';
 
 /** The ways this account can sign in: a fact list on laptops, plain rows on phones. */
@@ -55,7 +56,10 @@ function AppearanceRow() {
   );
 }
 
-/** The signed-in user's account: the ways they sign in, their password, the theme and alerts. */
+/**
+ * The signed-in user's account: the ways they sign in, their password, the theme and alerts, and
+ * deleting the account, last.
+ */
 export function AccountPage() {
   const { data: profile, isLoading, isError } = useProfile();
   const phone = !!usePhoneNav();
@@ -110,6 +114,7 @@ export function AccountPage() {
             </SettingsSection>
           )}
           <AlertsSection userId={profile.id} />
+          <DeleteAccount profile={profile} />
         </>
       )}
     </div>
