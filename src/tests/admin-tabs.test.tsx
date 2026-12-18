@@ -233,3 +233,91 @@ describe('on laptops', () => {
     fireEvent.change(screen.getByLabelText('Message'), { target: { value: 'Back at 9.' } });
     expect(screen.getAllByText('Back at 9.')).toHaveLength(2);
   });
+
+  it('shows the accounts a Needs a look row is about, and searches them', async () => {
+    show();
+    const rows = await screen.findAllByRole('button', { name: 'Show accounts' });
+    fireEvent.click(rows[0]);
+    const table = await screen.findByRole('table', { name: 'Accounts' });
+    expect(screen.getByRole('button', { name: /^Needs a look/ })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(within(table).getByRole('button', { name: 'Marco Rossi' })).toBeInTheDocument();
+    expect(within(table).queryByRole('button', { name: 'Priya Shah' })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /^All/ }));
+    expect(await screen.findByRole('button', { name: 'Priya Shah' })).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Search accounts'), { target: { value: 'ana' } });
+    expect(
+      within(screen.getByRole('table', { name: 'Accounts' })).getAllByRole('button'),
+    ).toHaveLength(1);
+    fireEvent.change(screen.getByLabelText('Search accounts'), { target: { value: 'zzz' } });
+    expect(screen.getByText('No account fits. Clear the search or pick All.')).toBeInTheDocument();
+  });
+
+  it('opens an account at the side with its facts, and writes to it from there', async () => {
+    const router = show('/admin?tab=accounts');
+    fireEvent.click(await screen.findByRole('button', { name: 'dan@example.com' }));
+    const panel = await screen.findByRole('dialog', { name: 'dan@example.com' });
+    expect(within(panel).getByText('It looked like a script.')).toBeInTheDocument();
+    expect(within(panel).getByText(/“It is off now\.”/)).toBeInTheDocument();
+    expect(within(panel).getByRole('button', { name: 'Resume' })).toBeInTheDocument();
+    expect(within(panel).queryByRole('button', { name: 'Suspend…' })).not.toBeInTheDocument();
+
+    // Another row opens another account; the first one's panel goes.
+    fireEvent.click(screen.getByRole('button', { name: 'Marco Rossi' }));
+    const marco = await screen.findByRole('dialog', { name: 'Marco Rossi' });
+    // "Gmail sync failing" is its state; its Gmail fact says the same in two words.
+    expect(within(marco).getByText('Sync failing')).toBeInTheDocument();
+    fireEvent.click(within(marco).getByRole('button', { name: 'Message' }));
+    expect(await screen.findByRole('combobox', { name: 'To' })).toHaveTextContent(
+      'marco@example.com',
+    );
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(router.state.location.search).toEqual({ tab: 'messages', to: MARCO.id });
+  });
+
+  it("opens an account's own address at the side of the Accounts tab", async () => {
+    const router = show(`/admin/accounts/${MARCO.id}`);
+    expect(await screen.findByRole('dialog', { name: 'Marco Rossi' })).toBeInTheDocument();
+    expect(tab(/^Accounts/)).toHaveAttribute('aria-selected', 'true');
+    fireEvent.click(screen.getByRole('button', { name: 'Close account' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(router.state.location.search).toEqual({ tab: 'accounts' });
+  });
+});
+
+describe('on phones', () => {
+  beforeEach(() => {
+    setWidth(390);
+    vi.mocked(api.getGmailStatus).mockResolvedValue({
+      connected: true,
+      gmailEmail: 'me@example.com',
+      status: 'CONNECTED',
+      syncStatus: 'IDLE',
+      lastSyncedAt: null,
+      canSend: true,
+    });
+    vi.mocked(api.listIntegrationTokens).mockResolvedValue({
+      items: [],
+      metadata: { limit: 20, offset: 0, nextOffset: null },
+    });
+  });
+
+  it('has the same four tabs, and "Show" opens the accounts that need a look', async () => {
+    show();
+    expect(await screen.findByRole('heading', { name: 'Needs a look · 3' })).toBeInTheDocument();
+    expect(screen.getAllByRole('tab').map((each) => each.textContent)).toEqual([
+      'Overview3',
+      'Accounts',
+      'Lists',
+      'Messages',
+    ]);
+    expect(screen.queryByRole('button', { name: 'Message to everyone' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Show' })[0]);
+    const marco = await screen.findByRole('link', { name: /^Marco Rossi/ });
+    expect(marco).toHaveAttribute('href', `/admin/accounts/${MARCO.id}`);
+    expect(screen.queryByRole('link', { name: /^Priya Shah/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Accounts · 2' })).toBeInTheDocument();
+  });;
