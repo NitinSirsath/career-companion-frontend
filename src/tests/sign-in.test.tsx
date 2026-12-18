@@ -22,7 +22,7 @@ import {
   googleSignInProblem,
   setPasswordFormSchema,
   signInProblem,
- from '../lib/signIn';
+} from '../lib/signIn';
 
 const post = vi.mocked(api.post);
 const get = vi.mocked(api.get);
