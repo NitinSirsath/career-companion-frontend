@@ -1,6 +1,10 @@
 import { z } from 'zod';
 import { isApiError } from '../api/client';
-import { PASSWORD_MIN_LENGTH, SetPasswordRequestSchema } from '../contracts/auth';
+import {
+  DeleteAccountRequestSchema,
+  PASSWORD_MIN_LENGTH,
+  SetPasswordRequestSchema,
+} from '../contracts/auth';
 
 /** Server answers that are already written for the user to read. */
 const SAY_AS_IS = [
@@ -85,3 +89,19 @@ export function setPasswordFormSchema(hasPassword: boolean) {
     });
 }
 export type SetPasswordForm = z.infer<ReturnType<typeof setPasswordFormSchema>>;
+
+/**
+ * The "delete account" form: the account's own email, typed again so nothing is deleted by
+ * accident. Letter case and spaces around it do not count.
+ */
+export function deleteAccountFormSchema(email: string) {
+  return DeleteAccountRequestSchema.refine((form) => form.email === email.trim().toLowerCase(), {
+    path: ['email'],
+  });
+}
+/** Said for an empty field, a text that is no email and another email alike. */
+export const NOT_THIS_ACCOUNT = 'Type the email of this account.';
+
+/** Where the app goes once the account is deleted: the sign-in page, which says so. */
+export const AFTER_DELETE_PATH = '/login?deleted=true';
+export const ACCOUNT_DELETED = 'Your account and all its data are deleted.';
