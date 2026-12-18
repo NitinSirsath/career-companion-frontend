@@ -1,4 +1,6 @@
 import { startChrome } from './runtime/chrome.ts';
+import { startLife } from './runtime/life.ts';
+import { startSteps } from './runtime/steps.ts';
 import { noMotion, startReveal } from './runtime/motion.ts';
 
 /*
@@ -12,6 +14,8 @@ if (noMotion) document.documentElement.classList.add('no-motion');
 function start(): void {
   startChrome();
   startReveal();
+  startLife();
+  startSteps();
   if (document.querySelector('[data-sample]'))
     void import('./example/index.ts').then((m) => m.startExamples());
   if (document.querySelector('[data-footmark]'))
