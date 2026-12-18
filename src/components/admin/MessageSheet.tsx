@@ -8,9 +8,7 @@ import { devicesWord, EVERYONE, sentLine } from '../../lib/adminMessages';
 import { cn } from '../../lib/utils';
 import { PlainRow } from '../phone/PlainList';
 import { InlineNotification } from '../ui/notification';
-import { SectionError } from '../ui/section-error';
 import { Sheet, SheetCenterHeader } from '../ui/sheet';
-import { SkeletonList } from '../ui/skeleton';
 import { Switch } from '../ui/switch';
 
 const FORM_ID = 'owner-message-form';
@@ -55,7 +53,8 @@ function ToPill({
   );
 }
 
-function SentRow({ message }: { message: AdminSentMessage }) {
+/** One sent message as a plain row, with Remove; also the phone Messages tab's row. */
+export function SentRow({ message }: { message: AdminSentMessage }) {
   const remove = useRemoveMessage();
   const removed = message.removedAt !== null;
   return (
@@ -77,20 +76,6 @@ function SentRow({ message }: { message: AdminSentMessage }) {
     >
       <span className="line-clamp-2 break-words">{message.text}</span>
     </PlainRow>
-  );
-}
-
-/** The last 10 sent, newest first, each with Remove. */
-function SentList({ sent }: { sent: ReturnType<typeof useSentMessages> }) {
-  if (sent.isLoading) return <SkeletonList rows={2} label="Loading sent messages" />;
-  if (sent.error) return <SectionError title="Could not load sent messages" />;
-  if (!sent.data?.messages.length) return null;
-  return (
-    <SheetRows label="Sent">
-      {sent.data.messages.map((message) => (
-        <SentRow key={message.id} message={message} />
-      ))}
-    </SheetRows>
   );
 }
 
@@ -149,8 +134,8 @@ function AlertRow({
 }
 
 /** What the sheet holds while it is written: to whom, the text, and the alert. */
-function useDraft(sent: ReturnType<typeof useSentMessages>) {
-  const [to, setTo] = useState<string>(EVERYONE);
+function useDraft(sent: ReturnType<typeof useSentMessages>, firstTo: string) {
+  const [to, setTo] = useState<string>(firstTo);
   const [text, setText] = useState('');
   const [alsoAlert, setAlsoAlert] = useState(false);
   const devices = sent.data?.alertDevices ?? {};
@@ -162,20 +147,23 @@ function useDraft(sent: ReturnType<typeof useSentMessages>) {
 /**
  * Write a message, on phones (owner, 18 Nov 2026, mock `PHONE-LINEAR-mock/` screen 14): the same
  * tall sheet as Reply, with × , the title and a round blue Send. To is a pill (everyone or one
- * account), plain text up to 500, the alert switch off by default, and the sent list under it.
+ * account), plain text up to 500 and the alert switch, off by default. What was sent is on the
+ * Messages tab behind it. `to` starts it for one account, from that account's page.
  */
 export function MessageSheet({
   open,
   onOpenChange,
   accounts,
+  to = EVERYONE,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   accounts: readonly AdminAccount[];
+  to?: string;
 }) {
   const sent = useSentMessages();
   const send = useSendMessage();
-  const draft = useDraft(sent);
+  const draft = useDraft(sent, to);
   const ready = draft.text.trim().length > 0;
   return (
     <Sheet
@@ -233,7 +221,6 @@ export function MessageSheet({
         onChange={draft.setAlsoAlert}
         devices={draft.alertCount}
       />
-      <SentList sent={sent} />
     </Sheet>
   );
 }
