@@ -321,3 +321,35 @@ describe('on phones', () => {
     expect(screen.queryByRole('link', { name: /^Priya Shah/ })).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Accounts · 2' })).toBeInTheDocument();
   });
+
+  it('lists the invites with Copy emails on top, and the message bar only on Messages', async () => {
+    show('/admin?tab=lists');
+    expect(await screen.findByText('noor@example.com')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Copy emails' })).toBeInTheDocument();
+    fireEvent.click(tab('Messages'));
+    expect(await screen.findByRole('button', { name: 'Message to everyone' })).toBeInTheDocument();
+    expect(await screen.findByText('None yet.')).toBeInTheDocument();
+  });
+
+  it('says so when the invites do not load, and tries again on a tap', async () => {
+    let fail = true;
+    vi.mocked(api.get).mockImplementation(async (url: string) =>
+      url === '/api/admin/invites' && fail
+        ? Promise.reject(new ApiError('Down', 'http', 500))
+        : answer(url),
+    );
+    show('/admin?tab=lists');
+    const row = await screen.findByRole('button', { name: /^Could not load the invites/ });
+    fail = false;
+    fireEvent.click(row);
+    expect(await screen.findByText('noor@example.com')).toBeInTheDocument();
+  });
+
+  it("writes to one account from that account's page", async () => {
+    show(`/admin/accounts/${MARCO.id}`);
+    fireEvent.click(await screen.findByRole('button', { name: /^Message this account/ }));
+    const sheet = await screen.findByRole('dialog', { name: 'Message' });
+    expect(within(sheet).getByRole('combobox', { name: 'To' })).toHaveValue(MARCO.id);
+  });
+});
+;
