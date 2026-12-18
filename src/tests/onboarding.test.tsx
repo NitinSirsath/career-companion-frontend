@@ -22,6 +22,7 @@ import { alertState } from '../lib/alerts';
 import { resetInstallForTests, startInstallWatch } from '../lib/install';
 import { transition } from '../lib/viewTransition';
 import { makeAISettings } from './fixtures';
+import { throughGoogleSteps } from './googleSteps';
 
 // The real browser parts, wrapped so a test can give this device's alerts a state.
 vi.mock('../lib/alerts', async (importOriginal) => {
@@ -284,6 +285,7 @@ describe('the first run page', () => {
     ).toBeInTheDocument();
     vi.stubGlobal('location', { href: '' });
     fireEvent.click(screen.getByRole('button', { name: 'Connect Gmail' }));
+    await throughGoogleSteps();
     expect(window.location.href).toBe(
       `/api/gmail/connect?returnTo=%2Fwelcome&freeAI=${encodeURIComponent(FREE_AI_CONSENT)}`,
     );
