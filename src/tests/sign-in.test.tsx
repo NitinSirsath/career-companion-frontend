@@ -17,7 +17,12 @@ import { ThemeProvider } from '../components/ThemeProvider';
 import { LoginPage } from '../components/auth/LoginPage';
 import { PasswordSignInForm } from '../components/auth/PasswordSignInForm';
 import type { UserProfile } from '../contracts/auth';
-import { googleSignInProblem, setPasswordFormSchema, signInProblem } from '../lib/signIn';
+import {
+  deleteAccountFormSchema,
+  googleSignInProblem,
+  setPasswordFormSchema,
+  signInProblem,
+ from '../lib/signIn';
 
 const post = vi.mocked(api.post);
 const get = vi.mocked(api.get);
@@ -402,5 +407,64 @@ describe('account page', () => {
       }),
     );
     expect(await screen.findByText('Password saved.')).toBeInTheDocument();
+  });
+});
+
+describe('deleting the account', () => {
+  it('accepts only the email of the account, in any letter case', () => {
+    const schema = deleteAccountFormSchema('Alex@Example.com');
+    expect(schema.parse({ email: ' ALEX@example.com ' })).toEqual({ email: 'alex@example.com' });
+    expect(schema.safeParse({ email: 'sam@example.com' }).success).toBe(false);
+    expect(schema.safeParse({ email: '' }).success).toBe(false);
+  });
+
+  it('asks for the email first, deletes, and opens the sign-in page', async () => {
+    vi.stubGlobal('location', { href: '' });
+    get.mockResolvedValue(profile());
+    post.mockResolvedValue({ deleted: true });
+    renderWithQuery(<AccountPage />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete account' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    expect(dialog.getByText(/This cannot be undone\./)).toBeInTheDocument();
+    expect(dialog.getByText(/Your mails in Gmail stay as they are\./)).toBeInTheDocument();
+
+    fireEvent.click(dialog.getByRole('button', { name: 'Delete account' }));
+    expect(await dialog.findByText('Type the email of this account.')).toBeInTheDocument();
+    fireEvent.change(dialog.getByRole('textbox'), { target: { value: 'sam@example.com' } });
+    fireEvent.click(dialog.getByRole('button', { name: 'Delete account' }));
+    expect(await dialog.findByText('Type the email of this account.')).toBeInTheDocument();
+    expect(post).not.toHaveBeenCalled();
+
+    fireEvent.change(dialog.getByRole('textbox'), { target: { value: 'Alex@example.com' } });
+    fireEvent.click(dialog.getByRole('button', { name: 'Delete account' }));
+    await waitFor(() =>
+      expect(post).toHaveBeenCalledWith('/api/auth/delete-account', { email: 'alex@example.com' }),
+    );
+    await waitFor(() => expect(window.location.href).toBe('/login?deleted=true'));
+  });
+
+  it('says so when the account was not deleted, and stays on the page', async () => {
+    vi.stubGlobal('location', { href: '' });
+    get.mockResolvedValue(profile());
+    post.mockRejectedValue(new ApiError('boom', 'http', 500));
+    renderWithQuery(<AccountPage />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete account' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    fireEvent.change(dialog.getByRole('textbox'), { target: { value: 'alex@example.com' } });
+    fireEvent.click(dialog.getByRole('button', { name: 'Delete account' }));
+    expect(await dialog.findByRole('alert')).toHaveTextContent(
+      'Your account was not deleted. Try again.',
+    );
+    expect(window.location.href).toBe('');
+  });
+
+  it('is told on the sign-in page afterwards', async () => {
+    renderWithQuery(<LoginPage deleted />);
+    expect(
+      await screen.findByText('Your account and all its data are deleted.'),
+    ).toBeInTheDocument();
+    cleanup();
+    renderWithQuery(<LoginPage />);
+    expect(screen.queryByText('Your account and all its data are deleted.')).toBeNull();
   });
 });
