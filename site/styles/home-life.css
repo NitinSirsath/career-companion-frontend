@@ -1,0 +1,134 @@
+/*
+ * Home's sections in motion (owner, 17-18 Dec 2026; the hero is untouched): the pinned story, the three
+ * steps landing in turn, the promises' small pictures, the mail list streaming in and the link cells.
+ * Classes start with pn- (pinned story; ps- is the Posts page's); the rest extends the sections' own classes.
+ */
+
+/* ---------- One mail, start to finish: pinned while the page scrolls through its four steps ---------- */
+/* Not pinned (phones, short windows, reduced motion): title left, words right, as before; the steps are hidden */
+.pn-steps { display: none; }
+
+html.pin .pn { padding-top: 64px; }
+/* The pinned stretch: one window of the page, then 220vh of scrolling shared by the four steps (site/home/story.ts) */
+html.pin .pn-track { height: calc(320vh - 64px); view-timeline: --pn block; }
+html.pin .pn-pin { position: sticky; top: 64px; height: calc(100vh - 64px); display: grid; grid-template-columns: minmax(0, 340px) minmax(0, 1fr); gap: 56px; align-items: center; }
+html.pin .pn-left { display: block; }
+html.pin .pn-left .n4-h2 { font-size: 36px; }
+html.pin .pn-left .lh-side { margin-top: 20px; font-size: 16px; line-height: 26px; }
+html.pin .n4-stage2 { margin-top: 0; }
+html.pin .n4-replay { display: none; }
+/* Beside the steps the windows fill the stage, so its caption would sit on the activity list; the steps say it instead */
+html.pin .n4-stage2 .lh-stage-cap { display: none; }
+/* The stage is narrower beside the steps: the windows take the tablet's places */
+html.pin .n4-stage2 .lh-win-back { left: 4%; width: 54%; }
+html.pin .n4-stage2 .lh-win-front { left: 30%; width: 66%; }
+
+/* The steps: the one in view is lit and shows its line; a line down the side fills as the page scrolls */
+html.pin .pn-steps { position: relative; display: grid; gap: 2px; margin-top: 32px; }
+.pn-steps button { display: grid; grid-template-columns: 28px minmax(0, 1fr); column-gap: 14px; align-items: center; width: 100%; padding: 9px 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.pn-steps button:focus-visible { outline: 2px solid var(--text-2); outline-offset: 2px; border-radius: 8px; }
+.pn-steps .n { position: relative; z-index: 1; width: 28px; height: 28px; display: grid; place-items: center; border: 1px solid var(--line-2); border-radius: 8px; background: var(--bg); font: 400 12px/1 var(--mono); color: var(--dim);
+  transition: color 300ms var(--ease-out), border-color 300ms var(--ease-out), box-shadow 500ms var(--ease-out); }
+.pn-steps b { font-size: 17px; line-height: 28px; font-weight: 500; letter-spacing: -0.01em; color: var(--dim); transition: color 300ms var(--ease-out); }
+.pn-steps .x { grid-column: 2; display: grid; grid-template-rows: 0fr; opacity: 0; font-size: 14px; line-height: 22px; color: var(--text-3); transition: grid-template-rows 450ms var(--ease-out), opacity 300ms var(--ease-out); }
+.pn-steps .x > span { min-height: 0; overflow: hidden; }
+.pn-steps button:hover b { color: var(--text-2); }
+.pn-steps li[data-done] b { color: var(--text-3); }
+.pn-steps li[data-done] .n { color: var(--text-2); }
+.pn-steps li[data-on] b { color: var(--text); }
+.pn-steps li[data-on] .n { color: var(--text); border-color: var(--line-3); box-shadow: 0 0 0 4px rgb(255 255 255 / 0.04), 0 0 24px rgb(255 255 255 / 0.1); }
+.pn-steps li[data-on] .x { grid-template-rows: 1fr; opacity: 1; }
+.pn-steps::before, .pn-steps::after { content: ''; position: absolute; left: 13.5px; top: 24px; bottom: 24px; width: 1px; background: var(--line-2); }
+.pn-steps::after { background: var(--text-3); transform-origin: 50% 0; scale: 1 0; }
+@keyframes pn-fill { from { scale: 1 0; } to { scale: 1 1; } }
+@supports ((animation-timeline: scroll()) and (animation-range: 0% 100%)) {
+  html.pin .pn-steps::after { animation: pn-fill linear both; animation-timeline: --pn; animation-range: contain 0% contain 100%; }
+}
+
+/* The stage, step by step. Each part shows from its step on (`data-at`, lit by .on) */
+.n4-stage2.pinned .n4-s { opacity: 0; transform: translateY(8px); filter: blur(4px); transition: opacity 500ms var(--ease-out), transform 500ms var(--ease-out), filter 500ms var(--ease-out); }
+.n4-stage2.pinned .n4-s.on { opacity: 1; transform: none; filter: none; transition-delay: calc(var(--k, 0) * 160ms + 250ms); }
+/* The windows trade places with the story: Gmail alone, NorthList in front, Gmail again for the reply, NorthList to close */
+.n4-stage2.pinned .lh-win { transition: translate 900ms var(--ease-out), opacity 700ms var(--ease-out), filter 700ms var(--ease-out); }
+.n4-stage2.pinned[data-step='0'] .lh-win-back { translate: 22% 0; opacity: 1; }
+.n4-stage2.pinned[data-step='0'] .lh-win-front { translate: 34% 0; opacity: 0; filter: blur(6px); }
+.n4-stage2.pinned[data-step='2'] .lh-win-back { translate: 6% 0; opacity: 1; }
+.n4-stage2.pinned[data-step='2'] .lh-win-front { translate: 42% 0; opacity: 0.6; }
+/* The step's warm light: on while it needs you (steps 2 and 3), off once the reply closes it */
+.n4-stage2.pinned .n4-light > .edge-light-ring, .n4-stage2.pinned .n4-light > .edge-light-halo { display: block; animation: edge-turn 8s linear infinite; opacity: 0; transition: opacity 700ms ease; }
+.n4-stage2.pinned:is([data-step='1'], [data-step='2']) .n4-light > .edge-light-ring { opacity: 0.75; }
+.n4-stage2.pinned:is([data-step='1'], [data-step='2']) .n4-light > .edge-light-halo { opacity: 0.35; }
+.n4-stage2.pinned[data-step='3'] .n4-open, .n4-stage2.pinned[data-step='3'] .n4-was { display: none; }
+.n4-stage2.pinned[data-step='3'] .n4-closed, .n4-stage2.pinned[data-step='3'] .n4-now { display: inline-flex; animation: n4-show 500ms var(--ease-intro) 300ms both; }
+/* The reply in Gmail types itself in (site/home/story.ts): the words still to come keep their room, so nothing jumps */
+.ty-rest { opacity: 0; }
+.ty-caret { position: relative; }
+.ty-caret::after { content: ''; position: absolute; left: 1px; top: 0.1em; width: 1.5px; height: 1.15em; background: var(--text); opacity: 0; }
+.typing .ty-caret::after { opacity: 1; }
+
+/* ---------- Your mail stays yours: the four cells rise in turn (life.css), then each small picture does one thing ---------- */
+@media (prefers-reduced-motion: no-preference) {
+  /* 1: the three permissions land, the last one struck out */
+  .lg.in .hm-perm .r { animation: st-land 600ms var(--ease-out) calc(500ms + var(--r, 0) * 160ms) backwards; }
+  .lg.in .hm-perm .r:nth-child(2) { --r: 1; }
+  .lg.in .hm-perm .r:nth-child(3) { --r: 2; }
+  .lg.in .hm-perm .r svg:last-child { animation: st-pop 400ms var(--ease-out) calc(900ms + var(--r, 0) * 160ms) backwards; }
+  /* 2: the text lines of the mail empty out to dashes */
+  .lg.in .hm-kept .bars i::after { animation: hm-empty 900ms var(--ease-out) calc(900ms + var(--r, 0) * 140ms) backwards; }
+  .lg.in .hm-kept .bars i:nth-child(2) { --r: 1; }
+  .lg.in .hm-kept .bars i:nth-child(3) { --r: 2; }
+  /* 3: a pulse runs from the AI along the wire, three times, and nothing arrives */
+  .lg.in .hm-pulse { animation: hm-pulse 1600ms cubic-bezier(0.45, 0, 0.25, 1) 1000ms 3 both; }
+  /* 4: the rings open once around the crossed eye */
+  .lg.in .hm-eye .ring { animation: hm-ring 1400ms var(--ease-out) 1100ms backwards; }
+  .lg.in .hm-eye .ring.r2 { animation-delay: 1250ms; }
+}
+/* Only transform and opacity move (the site's speed rule): the filled line is a layer that fades off the dashes, the pulse is a dash that slides */
+.hm-kept .bars i { position: relative; }
+.hm-kept .bars i::after { content: ''; position: absolute; inset: -1px; border-radius: 4px; background: rgb(255 255 255 / 0.14); opacity: 0; }
+.hm-pulse { stroke: rgb(255 255 255 / 0.7); stroke-dasharray: 12 200; transform: translateX(-24px); }
+@keyframes hm-pulse { from { transform: translateX(-24px); opacity: 1; } 80% { opacity: 1; } to { transform: translateX(64px); opacity: 0; } }
+@keyframes hm-empty { from { opacity: 1; } }
+@keyframes hm-ring { from { opacity: 0; scale: 0.7; } }
+
+/* ---------- Every job mail, in one list: the rows come in, then the newest mail pushes in on top ---------- */
+.ha-rows > :nth-child(2) { --i: 0; }
+.ha-rows > :nth-child(3) { --i: 1; }
+.ha-rows > :nth-child(4) { --i: 2; }
+.ha-rows > :nth-child(5) { --i: 3; }
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.no-motion) .ha-stage.in .ha-row:not(:first-child) { animation: ha-in 600ms var(--ease-out) calc(600ms + var(--i) * 110ms) backwards, ha-push 1100ms var(--ease-out) 1900ms backwards; }
+  html:not(.no-motion) .ha-stage.in .ha-row:first-child { animation: ha-in 700ms var(--ease-out) 2300ms backwards; }
+  html:not(.no-motion) .ha-stage.in .ha-head span { animation: ha-in 500ms var(--ease-out) 2500ms backwards; }
+}
+@keyframes ha-in { from { opacity: 0; } }
+@keyframes ha-push { from { transform: translateY(-100%); } }
+
+/* Life inside the picture (as linear.app's pictures): it checks Gmail first, in the app's words, and the new mail above is what the check brings */
+.ha-synced .was { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.no-motion) .ha-synced { position: relative; }
+  html:not(.no-motion) .ha-stage.in .ha-synced .was { display: block; position: absolute; right: 0; top: 0; white-space: nowrap; animation: ha-out 300ms var(--ease-out) 2000ms both; }
+  html:not(.no-motion) .ha-stage.in .ha-synced .now { animation: ha-in 500ms var(--ease-out) 2300ms backwards; }
+  html:not(.no-motion) .ha-stage.in .ha-bar .ha-btn svg { animation: ha-spin 900ms linear 300ms 2; }
+}
+@keyframes ha-out { to { opacity: 0; } }
+@keyframes ha-spin { to { rotate: 360deg; } }
+
+/* The two windows drift a little as the stage crosses the window (as linear.app's do): the front one up, the back one down */
+@keyframes ha-drift-front { from { translate: 0 28px; } to { translate: 0 -28px; } }
+@keyframes ha-drift-back { from { translate: 0 -12px; } to { translate: 0 12px; } }
+@media (min-width: 600px) and (prefers-reduced-motion: no-preference) {
+  @supports ((animation-timeline: view()) and (animation-range: entry)) {
+    html:not(.no-motion) .ha-stage { view-timeline: --ha block; }
+    /* The rise-in from stage.css is repeated here, so the drift is added to it and does not replace it */
+    html:not(.no-motion) .ha-stage.in .ha-front { animation: lh-rise 1200ms var(--ease-intro) 150ms backwards, ha-drift-front auto linear both; animation-timeline: auto, --ha; animation-range: normal, cover 0% cover 100%; }
+    html:not(.no-motion) .ha-stage.in .ha-back { animation: lh-rise 1200ms var(--ease-intro) backwards, ha-drift-back auto linear both; animation-timeline: auto, --ha; animation-range: normal, cover 0% cover 100%; }
+  }
+}
+
+/* ---------- The two link cells: the picture lifts a little under the pointer ---------- */
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .hm-links a.lg-cell .lg-pic > * { transition: translate 500ms var(--ease-out); }
+  .hm-links a.lg-cell:hover .lg-pic > * { translate: 0 -8px; }
+}
