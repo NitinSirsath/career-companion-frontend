@@ -3,6 +3,7 @@ import { TRY_TIMEOUT_MS } from '../lib/startup';
 import { api } from './client';
 import {
   UserProfileSchema,
+  type DeleteAccountRequest,
   type OnboardingStep,
   type PasswordLoginRequest,
   type RegisterRequest,
@@ -88,6 +89,11 @@ export async function registerTestUser(input: RegisterRequest): Promise<UserProf
 
 export async function setPassword(input: SetPasswordRequest): Promise<UserProfile> {
   return UserProfileSchema.parse(await api.post<unknown>('/api/auth/password', input));
+}
+
+/** Deletes the signed-in account and all its data, for good. The server ends the session too. */
+export async function deleteAccount(input: DeleteAccountRequest): Promise<void> {
+  await api.post('/api/auth/delete-account', input);
 }
 
 export function useProfile() {
