@@ -19,6 +19,7 @@ import { InlineNotification } from '../ui/notification';
 import { SectionError } from '../ui/section-error';
 import { SkeletonList } from '../ui/skeleton';
 import { GmailLookback } from './GmailSyncSettings';
+import { useGoogleSteps } from './useGoogleSteps';
 
 /** "Disconnect Gmail?": it asks first, since connecting again goes through Google. */
 export function DisconnectDialog({
@@ -108,6 +109,7 @@ export function GmailConnection({
 }) {
   const copy = gmailConnectionCopy(devMode, status?.status);
   const withFreeAI = useFreeAIWithGmail();
+  const google = useGoogleSteps();
   if (loading) return <SkeletonList rows={1} label="Loading the Gmail connection" />;
   if (failed) return <SectionError title="Could not load the Gmail connection" />;
   if (!status?.connected)
@@ -117,7 +119,10 @@ export function GmailConnection({
           <p className="text-sm">{copy.notConnected}</p>
           {withFreeAI && <FreeAIConsentLine />}
         </div>
-        <Button onClick={() => startGmailConnect(withFreeAI)}>{copy.connect}</Button>
+        <Button onClick={() => google.leave(() => startGmailConnect(withFreeAI))}>
+          {copy.connect}
+        </Button>
+        {google.steps}
       </div>
     );
   return (
